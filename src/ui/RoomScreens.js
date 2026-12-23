@@ -342,6 +342,7 @@ export function renderLobbyScreen({
   initialRoom,
   onBack,
   onGame,
+  onGameStart,
 }) {
   screenManager.open(`
     <section class="screen-panel lobby-screen">
@@ -445,6 +446,7 @@ export function renderLobbyScreen({
       if (!response.ok) toast.show(response.error);
     };
     const handleStart = async () => {
+      onGameStart?.();
       const response = await socketClient.startMatch();
       if (!response.ok) toast.show(response.error);
       else if (response.match) onGame(response.room, response.match);

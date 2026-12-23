@@ -13,12 +13,20 @@ export class SharedAnchorManager {
       position: anchor.position ?? null,
       rotation: anchor.rotation ?? null,
       scale: anchor.scale ?? null,
+      shared: anchor.shared ?? false,
+      persistent: anchor.persistent ?? false,
+      tableScale: anchor.tableScale ?? null,
+      tableHeight: anchor.tableHeight ?? null,
     });
     if (!response.ok) {
       this.onStatus(response.error ?? 'ไม่สามารถเผยแพร่จุดยึด');
       return response;
     }
-    this.onStatus('เผยแพร่ข้อมูลจุดยึดแล้ว');
+    this.onStatus(
+      anchor.shared
+        ? 'เผยแพร่ข้อมูลจุดยึดร่วมแล้ว'
+        : 'วางโต๊ะบนอุปกรณ์นี้ได้ แต่ยังไม่มี Shared Anchor ข้ามอุปกรณ์',
+    );
     return response;
   }
 
@@ -30,9 +38,9 @@ export class SharedAnchorManager {
       return response;
     }
     this.onStatus(
-      response.anchor.provider === 'webxr-local'
-        ? 'อุปกรณ์นี้ยังไม่รองรับ Shared AR Anchor ข้ามอุปกรณ์'
-        : 'พบข้อมูลจุดยึดร่วม',
+      response.anchor.shared
+        ? 'พบข้อมูลจุดยึดร่วม'
+        : 'อุปกรณ์นี้ยังไม่รองรับ Shared AR Anchor ข้ามอุปกรณ์ · ใช้โหมด 3D',
     );
     return response;
   }

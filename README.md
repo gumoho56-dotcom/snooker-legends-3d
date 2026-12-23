@@ -16,8 +16,10 @@ The repository currently completes the project foundation and PHASE 2 premium ma
 - Clearly marked sample profile data
 - Mobile safe-area and reduced-motion support
 - Mobile touch handling that prevents double-tap zoom and text selection without blocking menu scrolling or editable fields
+- Landscape-first gameplay with Screen Orientation API locking and Thai portrait rotation fallback
+- Genuine WebXR hit-test AR placement with real-world metric table scale and locked placement
 
-The room creation/joining, multiplayer, physics, rules, account, and database systems are not implemented yet.
+Room creation/joining, lobby readiness, server-authoritative match state, aim synchronization, chat, and fixed-timestep physics are implemented. Account/database persistence and genuine cross-device shared AR anchors require additional providers and credentials.
 
 ## Mobile touch behavior
 
@@ -27,6 +29,17 @@ The room creation/joining, multiplayer, physics, rules, account, and database sy
 - Input fields, room-code fields, chat inputs, and text areas remain selectable and editable.
 - Menu content retains vertical scrolling.
 - Action buttons use a single click handler with repeat protection, avoiding overlapping touch and click listeners.
+
+## Landscape and AR behavior
+
+- Gameplay requests `screen.orientation.lock('landscape')` after a user interaction.
+- Unsupported browsers show a full-screen Thai portrait rotation instruction.
+- Gameplay controls and the table use a landscape-first layout with safe-area support.
+- WebXR AR uses real hit testing on compatible browsers.
+- The AR table uses a 0.283 world-unit scale, representing a 3.66 m external table length and a 0.85 m table height.
+- Placement preview follows the detected surface, can be rotated, and locks after confirmation.
+- The table, balls, cue, and trajectory objects share one anchored transform.
+- Shared AR anchors are not claimed when only WebXR local anchors are available. A compatible cloud/shared-anchor provider and credentials are required for cross-device physical alignment.
 
 ## Development
 

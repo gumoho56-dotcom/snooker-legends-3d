@@ -3,6 +3,7 @@ import { createAppStore } from './state/appStore.js';
 import { createTablePreview } from './three/TablePreview.js';
 import { SocketClient } from './multiplayer/SocketClient.js';
 import { ScreenManager } from './ui/ScreenManager.js';
+import { OrientationManager } from './ui/OrientationManager.js';
 import {
   renderCreateRoomScreen,
   renderJoinRoomScreen,
@@ -32,6 +33,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     menuElement: root.querySelector('.menu-shell'),
     layerElement: root.querySelector('.screen-layer'),
   });
+  const orientationManager = new OrientationManager({
+    root,
+    windowObject,
+  });
   const actionTimes = new WeakMap();
   const repeatActionInterval = 350;
 
@@ -59,8 +64,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     store.setState({ activeAction: action });
     soundSystem.playButton();
     if (action === 'create-room') {
+      orientationManager.enterGameplay();
       openCreateRoom();
     } else if (action === 'join-room') {
+      orientationManager.enterGameplay();
       openJoinRoom();
     } else {
       toast.show(actionMessages[action] ?? 'กำลังเตรียมหน้าจอ...');
@@ -72,6 +79,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       await socketClient.connect();
       return true;
     } catch (error) {
+      orientationManager.leaveGameplay();
       toast.show(error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
       return false;
     }
@@ -83,7 +91,11 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       socketClient,
       toast,
       initialRoom: room,
-      onBack: () => screenManager.back(),
+      onBack: () => {
+        orientationManager.leaveGameplay();
+        screenManager.back();
+      },
+      onGameStart: () => orientationManager.enterGameplay(true),
       onGame: (currentRoom, currentMatch) => {
         renderGameScreen({
           screenManager,
@@ -91,7 +103,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
           toast,
           room: currentRoom,
           match: currentMatch,
-          onBack: () => screenManager.back(),
+          onBack: () => {
+            orientationManager.leaveGameplay();
+            screenManager.back();
+          },
           soundSystem,
           settings: {},
         });
@@ -105,7 +120,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       screenManager,
       socketClient,
       toast,
-      onBack: () => screenManager.back(),
+      onBack: () => {
+        orientationManager.leaveGameplay();
+        screenManager.back();
+      },
       onLobby: openLobby,
     });
   }
@@ -116,7 +134,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       screenManager,
       socketClient,
       toast,
-      onBack: () => screenManager.back(),
+      onBack: () => {
+        orientationManager.leaveGameplay();
+        screenManager.back();
+      },
       onLobby: openLobby,
     });
   }
@@ -155,6 +176,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     destroy() {
       cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
       screenManager.close();
+      orientationManager.destroy();
       socketClient.disconnect();
       soundSystem.destroy();
       toast.destroy();

@@ -213,8 +213,8 @@ function createTable(scene) {
     [-5.25, -2.35], [5.25, -2.35],
     [-5.25, 2.35], [5.25, 2.35],
   ].forEach(([x, z]) => {
-    const leg = makeBox(0.72, 3.2, 0.72, legMaterial);
-    leg.position.set(x, -2.1, z);
+    const leg = makeBox(0.72, 3.0, 0.72, legMaterial);
+    leg.position.set(x, -1.5, z);
     table.add(leg);
   });
 
@@ -293,7 +293,7 @@ export function createSnookerScene(canvas, options = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha: true,
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -318,7 +318,11 @@ export function createSnookerScene(canvas, options = {}) {
   rimLight.position.set(7, 4, -6);
   scene.add(rimLight);
 
-  const { table, feltMesh } = createTable(scene);
+  const gameRoot = new THREE.Group();
+  gameRoot.name = 'snooker-game-root';
+  scene.add(gameRoot);
+
+  const { table, feltMesh } = createTable(gameRoot);
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(22, 64),
     new THREE.MeshStandardMaterial({
@@ -327,7 +331,7 @@ export function createSnookerScene(canvas, options = {}) {
     }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -3.75;
+  floor.position.y = -3.0;
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -337,7 +341,7 @@ export function createSnookerScene(canvas, options = {}) {
     const mesh = createBallMesh(ball.type);
     mesh.userData.ballId = ball.id;
     mesh.position.set(ball.x, 0.34, ball.z);
-    scene.add(mesh);
+    gameRoot.add(mesh);
     ballMeshes.set(ball.id, mesh);
     targetPositions.set(ball.id, new THREE.Vector3(ball.x, 0.34, ball.z));
   });
@@ -345,18 +349,20 @@ export function createSnookerScene(canvas, options = {}) {
   const cueStyle = CUE_STYLES[options.cueStyle ?? 'classic-wood'];
   const cueMesh = makeCueMesh(cueStyle);
   const opponentCue = makeCueMesh(CUE_STYLES['professional-dark']);
-  scene.add(cueMesh, opponentCue);
+  cueMesh.name = 'local-cue';
+  opponentCue.name = 'opponent-cue';
+  gameRoot.add(cueMesh, opponentCue);
 
   const cueArrow = makeArrow(0x2de8a0);
   const targetArrow = makeArrow(0xf2d897);
   const opponentArrow = makeArrow(0xff7b66);
   const pocketArrow = makeArrow(0x58aaff);
-  scene.add(cueArrow, targetArrow, opponentArrow, pocketArrow);
+  gameRoot.add(cueArrow, targetArrow, opponentArrow, pocketArrow);
 
   const cuePathLine = makeLine(0x2de8a0, 0.84);
   const targetPathLine = makeLine(0xf2d897, 0.86);
   const opponentPathLine = makeLine(0xff7b66, 0.72);
-  scene.add(cuePathLine, targetPathLine, opponentPathLine);
+  gameRoot.add(cuePathLine, targetPathLine, opponentPathLine);
 
   const collisionMarker = new THREE.Mesh(
     new THREE.RingGeometry(0.11, 0.18, 24),
@@ -369,12 +375,12 @@ export function createSnookerScene(canvas, options = {}) {
   );
   collisionMarker.rotation.x = -Math.PI / 2;
   collisionMarker.visible = false;
-  scene.add(collisionMarker);
+  gameRoot.add(collisionMarker);
 
   const cushionMarker = collisionMarker.clone();
   cushionMarker.material = cushionMarker.material.clone();
   cushionMarker.material.color.set(0x58aaff);
-  scene.add(cushionMarker);
+  gameRoot.add(cushionMarker);
 
   const cameraState = {
     angle: 0.76,
@@ -406,8 +412,15 @@ export function createSnookerScene(canvas, options = {}) {
   updateCamera();
 
   let match = null;
+  let arManager = null;
+  let activeTurnPlayerId = null;
+  const localPlayerId = options.localPlayerId ?? null;
   let aim = { angle: 0, power: 0.5, spin: { x: 0, y: 0 } };
-  let opponentAim = null;
+  let opponentAim = {
+    angle: 0,
+    power: 0.5,
+    spin: { x: 0, y: 0 },
+  };
   let interactionMode = 'aim';
   let callbacks = {};
   const pointers = new Map();
@@ -417,6 +430,20 @@ export function createSnookerScene(canvas, options = {}) {
 
   function currentBalls() {
     return match?.balls ?? createRack();
+  }
+
+  function isLocalTurn() {
+    return activeTurnPlayerId === localPlayerId;
+  }
+
+  function isShotInProgress() {
+    return Boolean(match?.shotInProgress);
+  }
+
+  function updateCueVisibility() {
+    const canShowCue = !isShotInProgress();
+    cueMesh.visible = canShowCue && isLocalTurn() && interactionMode === 'aim';
+    opponentCue.visible = canShowCue && !isLocalTurn();
   }
 
   function updateCueMesh(cueMeshToUpdate, aimState, visible) {
@@ -447,16 +474,23 @@ export function createSnookerScene(canvas, options = {}) {
     const cueBall = balls.find((ball) => ball.id === 'cue');
     if (!cueBall) return;
     const prediction = predictTrajectory(balls, aim);
-    updateCueMesh(cueMesh, aim, interactionMode === 'aim');
+    updateCueVisibility();
+    const showLocalAim = isLocalTurn() && !isShotInProgress();
+    updateCueMesh(cueMesh, aim, showLocalAim && interactionMode === 'aim');
 
     const direction = {
       x: Math.cos(aim.angle),
       z: Math.sin(aim.angle),
     };
-    setArrow(cueArrow, cueBall, direction, Math.min(4.2, prediction.cuePath.length * 0.28));
-    updateLine(cuePathLine, prediction.cuePath);
+    if (showLocalAim) {
+      setArrow(cueArrow, cueBall, direction, Math.min(4.2, prediction.cuePath.length * 0.28));
+      updateLine(cuePathLine, prediction.cuePath);
+    } else {
+      cueArrow.visible = false;
+      cuePathLine.visible = false;
+    }
 
-    if (prediction.targetBallId) {
+    if (showLocalAim && prediction.targetBallId) {
       const target = balls.find((ball) => ball.id === prediction.targetBallId);
       setArrow(
         targetArrow,
@@ -478,7 +512,7 @@ export function createSnookerScene(canvas, options = {}) {
       collisionMarker.visible = false;
     }
 
-    if (prediction.pocketDirection) {
+    if (showLocalAim && prediction.pocketDirection) {
       const target = balls.find((ball) => ball.id === prediction.targetBallId);
       const origin = target ?? cueBall;
       const pocketDirection = {
@@ -490,7 +524,7 @@ export function createSnookerScene(canvas, options = {}) {
       pocketArrow.visible = false;
     }
 
-    if (prediction.cushionPoint) {
+    if (showLocalAim && prediction.cushionPoint) {
       cushionMarker.visible = true;
       cushionMarker.position.set(
         prediction.cushionPoint.x,
@@ -503,7 +537,8 @@ export function createSnookerScene(canvas, options = {}) {
   }
 
   function updateOpponentVisuals() {
-    if (!opponentAim) {
+    const showOpponentAim = !isLocalTurn() && !isShotInProgress();
+    if (!showOpponentAim || !opponentAim) {
       opponentCue.visible = false;
       opponentArrow.visible = false;
       opponentPathLine.visible = false;
@@ -549,12 +584,13 @@ export function createSnookerScene(canvas, options = {}) {
 
   function updateMatch(nextMatch) {
     match = nextMatch;
+    activeTurnPlayerId = nextMatch?.players?.[nextMatch.turnIndex]?.id ?? null;
     nextMatch?.balls?.forEach((ball) => {
       let mesh = ballMeshes.get(ball.id);
       if (!mesh) {
         mesh = createBallMesh(ball.type);
         mesh.userData.ballId = ball.id;
-        scene.add(mesh);
+        gameRoot.add(mesh);
         ballMeshes.set(ball.id, mesh);
       }
       targetPositions.set(
@@ -577,12 +613,19 @@ export function createSnookerScene(canvas, options = {}) {
     cueMesh.children[0].material.color.set(style.shaft);
     cueMesh.children[1].material.color.set(style.handle);
     cueMesh.children[2].material.color.set(style.tip);
+    opponentCue.children[0].material.color.set(style.shaft);
+    opponentCue.children[1].material.color.set(style.handle);
+    opponentCue.children[2].material.color.set(style.tip);
   }
 
   function setMode(mode) {
     interactionMode = mode === 'camera' ? 'camera' : 'aim';
-    cueMesh.visible = interactionMode === 'aim';
+    updateCueVisibility();
     callbacks.onMode?.(interactionMode);
+  }
+
+  function setARManager(manager) {
+    arManager = manager;
   }
 
   function resetCamera() {
@@ -693,16 +736,15 @@ export function createSnookerScene(canvas, options = {}) {
   canvas.addEventListener('dblclick', (event) => event.preventDefault());
   canvas.style.touchAction = 'none';
 
-  let animationFrameId = 0;
   function render() {
+    arManager?.update();
     ballMeshes.forEach((mesh, id) => {
       const target = targetPositions.get(id);
       if (target) mesh.position.lerp(target, 0.22);
     });
     renderer.render(scene, camera);
-    animationFrameId = requestAnimationFrame(render);
   }
-  animationFrameId = requestAnimationFrame(render);
+  renderer.setAnimationLoop(render);
 
   return {
     getRenderer() {
@@ -712,11 +754,12 @@ export function createSnookerScene(canvas, options = {}) {
       return scene;
     },
     getTableGroup() {
-      return table;
+      return gameRoot;
     },
     setCallbacks(nextCallbacks) {
       callbacks = nextCallbacks;
     },
+    setARManager,
     setAim,
     setOpponentAim,
     updateMatch,
@@ -732,7 +775,7 @@ export function createSnookerScene(canvas, options = {}) {
       return predictTrajectory(currentBalls(), aim);
     },
     destroy() {
-      cancelAnimationFrame(animationFrameId);
+      renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('pointermove', handlePointerMove);

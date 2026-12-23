@@ -8,6 +8,79 @@
     #020907;
 }
 
+.orientation-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: max(28px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(12, 107, 76, 0.28), transparent 42%),
+    #020907;
+}
+
+.orientation-overlay[hidden] {
+  display: none;
+}
+
+.orientation-overlay h2 {
+  margin: 26px 0 8px;
+  color: #f3efe4;
+  font-size: clamp(22px, 7vw, 34px);
+}
+
+.orientation-overlay p {
+  max-width: 390px;
+  margin: 0;
+  color: #91a79e;
+  font-size: clamp(12px, 3.8vw, 16px);
+  line-height: 1.7;
+}
+
+.phone-icon {
+  position: relative;
+  width: 64px;
+  height: 108px;
+  border: 3px solid var(--gold-light);
+  border-radius: 12px;
+  box-shadow: 0 0 28px rgba(214, 173, 99, 0.22);
+  animation: rotate-phone 1.8s ease-in-out infinite;
+}
+
+.phone-icon::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translateX(-50%);
+}
+
+.phone-icon span {
+  position: absolute;
+  inset: 14px 7px 22px;
+  border: 1px solid rgba(214, 173, 99, 0.42);
+  background: linear-gradient(135deg, rgba(12, 107, 76, 0.45), rgba(2, 9, 7, 0.9));
+}
+
+@keyframes rotate-phone {
+  0%, 18% {
+    transform: rotate(0deg);
+  }
+  55%, 82% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
 .screen-panel {
   width: min(1180px, 100%);
   margin: 0 auto;
@@ -608,6 +681,75 @@
   .lobby-layout,
   .game-layout {
     display: block;
+  }
+
+  @media (orientation: landscape) {
+    .orientation-overlay {
+      display: none !important;
+    }
+
+    .screen-layer {
+      padding:
+        max(8px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
+    }
+
+    .game-layout {
+      height: calc(100svh - 84px);
+    }
+
+    .game-hud {
+      min-height: 58px;
+      margin-bottom: 6px;
+      padding: 6px 10px;
+    }
+
+    .game-controls {
+      width: clamp(238px, 27vw, 320px);
+    }
+
+    .game-stage {
+      min-height: 0;
+    }
+
+    .camera-presets {
+      max-width: calc(100% - 20px);
+    }
+
+    .game-chat .chat-list {
+      height: clamp(88px, 18svh, 150px);
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 460px) {
+    .game-hud {
+      min-height: 48px;
+    }
+
+    .game-layout {
+      height: calc(100svh - 62px);
+    }
+
+    .game-controls {
+      padding: 8px;
+    }
+
+    .game-controls .chat-panel {
+      display: none;
+    }
+
+    .contact-pad {
+      width: 86px;
+      height: 86px;
+    }
+
+    .power-control,
+    .contact-control,
+    .shot-actions {
+      margin-bottom: 8px;
+    }
   }
 
   .join-room-screen .screen-header {

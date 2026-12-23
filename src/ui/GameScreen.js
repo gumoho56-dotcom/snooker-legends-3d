@@ -91,6 +91,10 @@ export function renderGameScreen({
             <span data-ar-status>ตรวจสอบความรองรับ...</span>
             <button type="button" data-ar-start>เริ่ม AR</button>
             <button type="button" data-ar-place hidden>วางโต๊ะ</button>
+            <button type="button" data-ar-rotate-left hidden>หมุนซ้าย</button>
+            <button type="button" data-ar-rotate-right hidden>หมุนขวา</button>
+            <button type="button" data-ar-reposition hidden>ย้ายตำแหน่งโต๊ะ</button>
+            <button type="button" data-ar-cancel hidden>ยกเลิก</button>
             <button type="button" data-ar-publish hidden>เผยแพร่จุดยึด</button>
             <button type="button" data-ar-resolve hidden>ค้นหาจุดยึดร่วม</button>
           </div>
@@ -113,6 +117,7 @@ export function renderGameScreen({
     const scene = createSnookerScene(canvas, {
       clothColor: room.clothColor,
       cueStyle: room.cueStyle,
+      localPlayerId: socketClient.session.playerId,
     });
     const cleanups = [];
     let currentMatch = match;
@@ -142,6 +147,10 @@ export function renderGameScreen({
     const arStatus = element.querySelector('[data-ar-status]');
     const arStart = element.querySelector('[data-ar-start]');
     const arPlace = element.querySelector('[data-ar-place]');
+    const arRotateLeft = element.querySelector('[data-ar-rotate-left]');
+    const arRotateRight = element.querySelector('[data-ar-rotate-right]');
+    const arReposition = element.querySelector('[data-ar-reposition]');
+    const arCancel = element.querySelector('[data-ar-cancel]');
     const arPublish = element.querySelector('[data-ar-publish]');
     const arResolve = element.querySelector('[data-ar-resolve]');
 
@@ -389,17 +398,43 @@ export function renderGameScreen({
       const result = await arManager.start();
       if (result.ok) {
         arPlace.hidden = false;
+        arRotateLeft.hidden = false;
+        arRotateRight.hidden = false;
+        arCancel.hidden = false;
       }
     };
     const handleArPlace = async () => {
       const result = await arManager.placeAtHitTest();
       if (result.ok) {
         publishedAnchor = result.anchor;
+        arPlace.hidden = true;
+        arRotateLeft.hidden = true;
+        arRotateRight.hidden = true;
+        arReposition.hidden = false;
+        arCancel.hidden = true;
         arPublish.hidden = !isHostValue;
         arResolve.hidden = isHostValue;
       } else {
         arStatus.textContent = result.error;
       }
+    };
+    const handleArRotateLeft = () => arManager.rotate(-Math.PI / 18);
+    const handleArRotateRight = () => arManager.rotate(Math.PI / 18);
+    const handleArReposition = () => {
+      arManager.reposition();
+      arPlace.hidden = false;
+      arRotateLeft.hidden = false;
+      arRotateRight.hidden = false;
+      arReposition.hidden = true;
+      arCancel.hidden = false;
+    };
+    const handleArCancel = () => {
+      arManager.cancel();
+      arPlace.hidden = true;
+      arRotateLeft.hidden = true;
+      arRotateRight.hidden = true;
+      arReposition.hidden = false;
+      arCancel.hidden = true;
     };
     const handleArPublish = async () => {
       if (!publishedAnchor) return;
@@ -412,11 +447,19 @@ export function renderGameScreen({
     };
     arStart.addEventListener('click', handleArStart);
     arPlace.addEventListener('click', handleArPlace);
+    arRotateLeft.addEventListener('click', handleArRotateLeft);
+    arRotateRight.addEventListener('click', handleArRotateRight);
+    arReposition.addEventListener('click', handleArReposition);
+    arCancel.addEventListener('click', handleArCancel);
     arPublish.addEventListener('click', handleArPublish);
     arResolve.addEventListener('click', handleArResolve);
     cleanups.push(() => {
       arStart.removeEventListener('click', handleArStart);
       arPlace.removeEventListener('click', handleArPlace);
+      arRotateLeft.removeEventListener('click', handleArRotateLeft);
+      arRotateRight.removeEventListener('click', handleArRotateRight);
+      arReposition.removeEventListener('click', handleArReposition);
+      arCancel.removeEventListener('click', handleArCancel);
       arPublish.removeEventListener('click', handleArPublish);
       arResolve.removeEventListener('click', handleArResolve);
     });
@@ -425,6 +468,8 @@ export function renderGameScreen({
       arStatus.textContent = detection.message;
       arStart.disabled = !detection.supported;
     });
+
+    scene.setARManager(arManager);
 
     updateHUD();
     return () => {

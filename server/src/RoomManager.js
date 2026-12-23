@@ -235,6 +235,10 @@ export class RoomManager {
       position: anchor.position ?? null,
       rotation: anchor.rotation ?? null,
       scale: anchor.scale ?? null,
+      shared: anchor.shared ?? false,
+      persistent: anchor.persistent ?? false,
+      tableScale: anchor.tableScale ?? null,
+      tableHeight: anchor.tableHeight ?? null,
       updatedAt: this.now(),
     };
     this.touch(room);
