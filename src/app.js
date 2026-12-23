@@ -38,6 +38,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     root,
     windowObject,
   });
+  void orientationManager.startImmediately();
   const removeTouchGuard = installTouchGuard({
     root,
     windowObject,
@@ -72,7 +73,6 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       await socketClient.connect();
       return true;
     } catch (error) {
-      orientationManager.leaveGameplay();
       toast.show(error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
       return false;
     }
@@ -84,10 +84,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       socketClient,
       toast,
       initialRoom: room,
-      onBack: () => {
-        orientationManager.leaveGameplay();
-        screenManager.back();
-      },
+      onBack: () => screenManager.back(),
       onGameStart: () => orientationManager.enterGameplay(true),
       onGame: (currentRoom, currentMatch) => {
         renderGameScreen({
@@ -96,10 +93,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
           toast,
           room: currentRoom,
           match: currentMatch,
-          onBack: () => {
-            orientationManager.leaveGameplay();
-            screenManager.back();
-          },
+          onBack: () => screenManager.back(),
           soundSystem,
           settings: {},
         });
@@ -113,10 +107,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       screenManager,
       socketClient,
       toast,
-      onBack: () => {
-        orientationManager.leaveGameplay();
-        screenManager.back();
-      },
+      onBack: () => screenManager.back(),
       onLobby: openLobby,
     });
   }
@@ -127,10 +118,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       screenManager,
       socketClient,
       toast,
-      onBack: () => {
-        orientationManager.leaveGameplay();
-        screenManager.back();
-      },
+      onBack: () => screenManager.back(),
       onLobby: openLobby,
     });
   }

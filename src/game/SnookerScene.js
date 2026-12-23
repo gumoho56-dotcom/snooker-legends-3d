@@ -413,6 +413,8 @@ export function createSnookerScene(canvas, options = {}) {
 
   let match = null;
   let arManager = null;
+  let cueAnimationActive = false;
+  let opponentCueAnimationActive = false;
   let activeTurnPlayerId = null;
   const localPlayerId = options.localPlayerId ?? null;
   let aim = { angle: 0, power: 0.5, spin: { x: 0, y: 0 } };
@@ -442,11 +444,19 @@ export function createSnookerScene(canvas, options = {}) {
 
   function updateCueVisibility() {
     const canShowCue = !isShotInProgress();
-    cueMesh.visible = canShowCue && isLocalTurn() && interactionMode === 'aim';
-    opponentCue.visible = canShowCue && !isLocalTurn();
+    cueMesh.visible = cueAnimationActive
+      || (canShowCue && isLocalTurn() && interactionMode === 'aim');
+    opponentCue.visible = opponentCueAnimationActive
+      || (canShowCue && !isLocalTurn());
   }
 
   function updateCueMesh(cueMeshToUpdate, aimState, visible) {
+    if (
+      (cueMeshToUpdate === cueMesh && cueAnimationActive)
+      || (cueMeshToUpdate === opponentCue && opponentCueAnimationActive)
+    ) {
+      return;
+    }
     const cueBall = currentBalls().find((ball) => ball.id === 'cue');
     if (!cueBall) {
       cueMeshToUpdate.visible = false;
@@ -457,10 +467,14 @@ export function createSnookerScene(canvas, options = {}) {
       0,
       Math.sin(aimState.angle),
     );
+    const pullDistance = Math.max(
+      0,
+      Math.min(1, Number(aimState.pullDistance) || 0),
+    );
     cueMeshToUpdate.position.set(
-      cueBall.x - direction.x * 3.15,
+      cueBall.x - direction.x * (4.55 + pullDistance * 2.2),
       0.55,
-      cueBall.z - direction.z * 3.15,
+      cueBall.z - direction.z * (4.55 + pullDistance * 2.2),
     );
     cueMeshToUpdate.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
@@ -564,6 +578,15 @@ export function createSnookerScene(canvas, options = {}) {
         x: Math.max(-1, Math.min(1, Number(nextAim?.spin?.x) || 0)),
         y: Math.max(-1, Math.min(1, Number(nextAim?.spin?.y) || 0)),
       },
+      pullDistance: Math.max(
+        0,
+        Math.min(1, Number(nextAim?.pullDistance) || 0),
+      ),
+      preparing: Boolean(nextAim?.preparing),
+      contactPoint: {
+        x: Math.max(0, Math.min(1, Number(nextAim?.contactPoint?.x) || 0.5)),
+        y: Math.max(0, Math.min(1, Number(nextAim?.contactPoint?.y) || 0.5)),
+      },
     };
     updateAimVisuals();
   }
@@ -576,6 +599,15 @@ export function createSnookerScene(canvas, options = {}) {
         spin: {
           x: Math.max(-1, Math.min(1, Number(nextAim.spin?.x) || 0)),
           y: Math.max(-1, Math.min(1, Number(nextAim.spin?.y) || 0)),
+        },
+        pullDistance: Math.max(
+          0,
+          Math.min(1, Number(nextAim.pullDistance) || 0),
+        ),
+        preparing: Boolean(nextAim.preparing),
+        contactPoint: {
+          x: Math.max(0, Math.min(1, Number(nextAim.contactPoint?.x) || 0.5)),
+          y: Math.max(0, Math.min(1, Number(nextAim.contactPoint?.y) || 0.5)),
         },
       }
       : null;
@@ -622,6 +654,73 @@ export function createSnookerScene(canvas, options = {}) {
     interactionMode = mode === 'camera' ? 'camera' : 'aim';
     updateCueVisibility();
     callbacks.onMode?.(interactionMode);
+  }
+
+  function animateCueStrike({
+    pullDistance = 0,
+    opponent = false,
+    onContact = null,
+  } = {}) {
+    const targetCue = opponent ? opponentCue : cueMesh;
+    const aimState = opponent ? opponentAim : aim;
+    const cueBall = currentBalls().find((ball) => ball.id === 'cue');
+    if (!cueBall) return;
+
+    const direction = new THREE.Vector3(
+      Math.cos(aimState.angle),
+      0,
+      Math.sin(aimState.angle),
+    );
+    const baseDistance = 4.55;
+    const startDistance = baseDistance
+      + Math.max(0, Math.min(1, pullDistance)) * 2.2;
+    const startPosition = new THREE.Vector3(
+      cueBall.x - direction.x * startDistance,
+      0.55,
+      cueBall.z - direction.z * startDistance,
+    );
+    const restPosition = new THREE.Vector3(
+      cueBall.x - direction.x * baseDistance,
+      0.55,
+      cueBall.z - direction.z * baseDistance,
+    );
+
+    if (opponent) {
+      opponentCueAnimationActive = true;
+    } else {
+      cueAnimationActive = true;
+    }
+    targetCue.visible = true;
+    targetCue.position.copy(startPosition);
+    targetCue.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction,
+    );
+
+    const startedAt = performance.now();
+    const duration = 230 + pullDistance * 90;
+    let contactCalled = false;
+    function animate(now) {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      targetCue.position.lerpVectors(startPosition, restPosition, eased);
+      if (!contactCalled && progress >= 0.68) {
+        contactCalled = true;
+        onContact?.();
+      }
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        if (opponent) {
+          opponentCueAnimationActive = false;
+        } else {
+          cueAnimationActive = false;
+        }
+        updateCueVisibility();
+        updateCueMesh(targetCue, aimState, true);
+      }
+    }
+    requestAnimationFrame(animate);
   }
 
   function setARManager(manager) {
@@ -761,6 +860,7 @@ export function createSnookerScene(canvas, options = {}) {
     },
     setARManager,
     setAim,
+    animateCueStrike,
     setOpponentAim,
     updateMatch,
     setCloth,

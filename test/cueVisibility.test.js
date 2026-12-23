@@ -8,8 +8,10 @@ test('scene exposes one active cue based on the current turn', async () => {
     'utf8',
   );
 
-  assert.match(source, /cueMesh\.visible = canShowCue && isLocalTurn\(\)/);
-  assert.match(source, /opponentCue\.visible = canShowCue && !isLocalTurn\(\)/);
+  assert.match(source, /cueMesh\.visible = cueAnimationActive/);
+  assert.match(source, /canShowCue && isLocalTurn\(\) && interactionMode === 'aim'/);
+  assert.match(source, /opponentCue\.visible = opponentCueAnimationActive/);
+  assert.match(source, /canShowCue && !isLocalTurn\(\)/);
   assert.match(source, /activeTurnPlayerId = nextMatch\?\.players\?\.\[nextMatch\.turnIndex\]\?\.id/);
 });
 

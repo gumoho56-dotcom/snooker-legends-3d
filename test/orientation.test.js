@@ -16,8 +16,18 @@ test('orientation manager uses supported Screen Orientation API', async () => {
 test('portrait fallback instruction is present in Thai', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
-  assert.match(html, /กรุณาหมุนโทรศัพท์เป็นแนวนอน/);
-  assert.match(html, /เพื่อประสบการณ์การเล่นสนุกเกอร์ 3 มิติที่ดีที่สุด/);
+  assert.match(html, /กรุณาหมุนอุปกรณ์เป็นแนวนอน/);
+  assert.match(html, /กำลังเตรียมสนามสนุกเกอร์ 3 มิติ/);
+});
+
+test('orientation is requested immediately during application bootstrap', async () => {
+  const source = await readFile(
+    new URL('../src/app.js', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /void orientationManager\.startImmediately\(\)/);
+  assert.doesNotMatch(source, /orientationManager\.leaveGameplay\(\)/);
 });
 
 test('landscape CSS prioritizes game table and controls', async () => {

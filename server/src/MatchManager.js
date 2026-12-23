@@ -78,16 +78,26 @@ export class MatchManager {
   applyAim(room, playerId, aim) {
     const match = room.match;
     if (!match || match.frameStatus !== 'playing') return null;
+    const currentPlayer = match.players[match.turnIndex];
+    if (currentPlayer.id !== playerId) return null;
     const angle = normalizeAngle(safeNumber(aim.angle, 0));
     const power = Math.max(0.08, Math.min(1, safeNumber(aim.power, 0.5)));
     const spin = {
       x: Math.max(-1, Math.min(1, safeNumber(aim.spin?.x, 0))),
       y: Math.max(-1, Math.min(1, safeNumber(aim.spin?.y, 0))),
     };
+    const pullDistance = Math.max(0, Math.min(1, safeNumber(aim.pullDistance, 0)));
+    const contactPoint = {
+      x: Math.max(0, Math.min(1, safeNumber(aim.contactPoint?.x, 0.5))),
+      y: Math.max(0, Math.min(1, safeNumber(aim.contactPoint?.y, 0.5))),
+    };
     match.aimStates[playerId] = {
       angle,
       power,
       spin,
+      pullDistance,
+      preparing: Boolean(aim.preparing),
+      contactPoint,
       updatedAt: this.now(),
     };
     match.updatedAt = this.now();
@@ -113,6 +123,11 @@ export class MatchManager {
       x: Math.max(-1, Math.min(1, safeNumber(shot.spin?.x, 0))),
       y: Math.max(-1, Math.min(1, safeNumber(shot.spin?.y, 0))),
     };
+    const pullDistance = Math.max(0, Math.min(1, safeNumber(shot.pullDistance, 0)));
+    const contactPoint = {
+      x: Math.max(0, Math.min(1, safeNumber(shot.contactPoint?.x, 0.5))),
+      y: Math.max(0, Math.min(1, safeNumber(shot.contactPoint?.y, 0.5))),
+    };
     const shotId = String(shot.shotId ?? `${Date.now()}-${playerId}`);
     if (match.shotId === shotId) {
       return { ok: false, error: 'คำสั่งแทงนี้ได้รับการประมวลผลแล้ว' };
@@ -127,12 +142,27 @@ export class MatchManager {
     match.lastShotResult = null;
     match.updatedAt = this.now();
     applyShot(match.balls, { angle, power, spin });
-    match.aimStates[playerId] = { angle, power, spin, updatedAt: this.now() };
+    match.aimStates[playerId] = {
+      angle,
+      power,
+      spin,
+      pullDistance,
+      preparing: false,
+      contactPoint,
+      updatedAt: this.now(),
+    };
 
     return {
       ok: true,
       match,
-      shot: { angle, power, spin, shotId },
+      shot: {
+        angle,
+        power,
+        spin,
+        pullDistance,
+        contactPoint,
+        shotId,
+      },
     };
   }
 

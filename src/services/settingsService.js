@@ -7,6 +7,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   displayMode: 'auto',
   clothColor: 'classic-green',
   cueStyle: 'classic-wood',
+  cueSensitivity: 'normal',
+  customPullDistance: 180,
 });
 
 export function getSettings() {

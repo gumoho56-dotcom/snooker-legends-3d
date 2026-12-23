@@ -3,7 +3,7 @@ export class OrientationManager {
     this.root = root;
     this.windowObject = windowObject;
     this.overlay = root.querySelector('.orientation-overlay');
-    this.active = false;
+    this.active = true;
     this.lockRequested = false;
     this.cleanups = [];
 
@@ -20,6 +20,8 @@ export class OrientationManager {
     this.cleanups.push(() => {
       orientation?.removeEventListener?.('change', handleOrientationChange);
     });
+
+    this.update();
   }
 
   isPortrait() {
@@ -38,6 +40,12 @@ export class OrientationManager {
     this.active = true;
     this.update();
     await this.requestLandscape(force);
+  }
+
+  async startImmediately() {
+    this.active = true;
+    this.update();
+    await this.requestLandscape(true);
   }
 
   async requestLandscape(force = false) {
@@ -59,18 +67,18 @@ export class OrientationManager {
   }
 
   leaveGameplay() {
+    this.active = true;
+    this.update();
+  }
+
+  destroy() {
+    this.cleanups.splice(0).forEach((cleanup) => cleanup());
     this.active = false;
-    this.lockRequested = false;
     this.update();
     try {
       this.windowObject.screen?.orientation?.unlock?.();
     } catch (error) {
       console.warn('Landscape orientation unlock is unavailable:', error);
     }
-  }
-
-  destroy() {
-    this.cleanups.splice(0).forEach((cleanup) => cleanup());
-    this.leaveGameplay();
   }
 }

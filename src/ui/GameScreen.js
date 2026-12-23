@@ -1,6 +1,13 @@
 import { createSnookerScene } from '../game/SnookerScene.js';
 import { ARManager } from '../ar/ARManager.js';
 import { mountChatPanel } from './ChatPanel.js';
+import { getSettings, saveSettings } from '../services/settingsService.js';
+import {
+  calculatePullDistance,
+  getMaxPullPixels,
+  mapPullDistanceToPower,
+  SENSITIVITY_PRESETS,
+} from '../game/CueDragController.js';
 
 function escapeHtml(value) {
   const element = document.createElement('span');
@@ -69,9 +76,29 @@ export function renderGameScreen({
             <button class="active" type="button" data-mode="aim">โหมดเล็ง</button>
             <button type="button" data-mode="camera">หมุนกล้อง</button>
           </div>
-          <label class="power-control">
-            <span>แรงแทง <b data-power-value>50%</b></span>
-            <input data-power type="range" min="8" max="100" value="50" />
+          <div class="cue-drag-control">
+            <div class="cue-meter-label">
+              <span>แรงแทง <b data-power-value>0%</b></span>
+              <small data-pull-distance>ระยะดึง 0%</small>
+            </div>
+            <div class="cue-power-meter"><span data-power-meter></span></div>
+            <div class="cue-drag-zone" data-cue-drag-zone>
+              <span class="cue-drag-handle" data-cue-drag-handle></span>
+              <b>ลากกลับแล้วปล่อยเพื่อแทง</b>
+              <small>ลากลงเพื่อดึงคิว · ปล่อยเพื่อยิง</small>
+            </div>
+          </div>
+          <label class="sensitivity-control">
+            <span>ความไวการดึงคิว</span>
+            <select data-sensitivity>
+              ${Object.entries(SENSITIVITY_PRESETS).map(
+                ([value, preset]) => `<option value="${value}">${preset.label}</option>`,
+              ).join('')}
+            </select>
+          </label>
+          <label class="custom-pull-control" data-custom-pull-control hidden>
+            <span>ระยะดึงสูงสุด <b data-custom-pull-value>180px</b></span>
+            <input data-custom-pull type="range" min="80" max="340" step="10" value="180" />
           </label>
           <div class="contact-control">
             <div>
@@ -82,9 +109,6 @@ export function renderGameScreen({
               <span class="contact-dot" data-contact-dot></span>
             </div>
             <button type="button" data-contact-center>คืนจุดตรงกลาง</button>
-          </div>
-          <div class="shot-actions">
-            <button class="primary-button" type="button" data-shoot>แทงลูก</button>
           </div>
           <div class="ar-panel" data-ar-panel ${room.mode === 'ar' ? '' : 'hidden'}>
             <p>โหมด AR</p>
@@ -122,6 +146,13 @@ export function renderGameScreen({
     const cleanups = [];
     let currentMatch = match;
     let currentRoom = room;
+    const personalSettings = { ...getSettings(), ...settings };
+    let sensitivityPreset = personalSettings.cueSensitivity ?? 'normal';
+    let customPullDistance = personalSettings.customPullDistance ?? 180;
+    let dragPointerId = null;
+    let dragStartY = 0;
+    let dragPullDistance = 0;
+    let dragActive = false;
     let aim = {
       angle: 0,
       power: 0.5,
@@ -137,9 +168,15 @@ export function renderGameScreen({
     const targetElement = element.querySelector('[data-target]');
     const scoreboard = element.querySelector('[data-scoreboard]');
     const aimingIndicator = element.querySelector('[data-aiming]');
-    const powerInput = element.querySelector('[data-power]');
     const powerValue = element.querySelector('[data-power-value]');
-    const shootButton = element.querySelector('[data-shoot]');
+    const powerMeter = element.querySelector('[data-power-meter]');
+    const pullDistanceValue = element.querySelector('[data-pull-distance]');
+    const cueDragZone = element.querySelector('[data-cue-drag-zone]');
+    const cueDragHandle = element.querySelector('[data-cue-drag-handle]');
+    const sensitivitySelect = element.querySelector('[data-sensitivity]');
+    const customPullControl = element.querySelector('[data-custom-pull-control]');
+    const customPullInput = element.querySelector('[data-custom-pull]');
+    const customPullValue = element.querySelector('[data-custom-pull-value]');
     const contactPad = element.querySelector('[data-contact-pad]');
     const contactDot = element.querySelector('[data-contact-dot]');
     const spinLabel = element.querySelector('[data-spin-label]');
@@ -182,10 +219,14 @@ export function renderGameScreen({
           <strong>${player.score}</strong>
         </div>
       `).join('');
-      shootButton.disabled = !isMyTurn() || currentMatch.shotInProgress;
-      shootButton.textContent = currentMatch.shotInProgress
-        ? 'ลูกกำลังเคลื่อนที่'
-        : isMyTurn() ? 'แทงลูก' : 'รอคู่ต่อสู้';
+      cueDragZone.classList.toggle(
+        'disabled',
+        !isMyTurn() || currentMatch.shotInProgress,
+      );
+      cueDragZone.setAttribute(
+        'aria-disabled',
+        !isMyTurn() || currentMatch.shotInProgress ? 'true' : 'false',
+      );
       if (currentMatch.frameComplete) {
         const winner = currentMatch.players.find(
           (player) => player.id === currentMatch.winnerId,
@@ -232,10 +273,18 @@ export function renderGameScreen({
           x: Math.max(-1, Math.min(1, Number(nextAim.spin?.x) || 0)),
           y: Math.max(-1, Math.min(1, Number(nextAim.spin?.y) || 0)),
         },
+        pullDistance: Math.max(0, Math.min(1, Number(nextAim.pullDistance) || 0)),
+        preparing: Boolean(nextAim.preparing),
+        contactPoint: {
+          x: Math.max(0, Math.min(1, Number(nextAim.contactPoint?.x) || 0.5)),
+          y: Math.max(0, Math.min(1, Number(nextAim.contactPoint?.y) || 0.5)),
+        },
       };
       scene.setAim(aim);
-      powerInput.value = Math.round(aim.power * 100);
-      powerValue.textContent = `${powerInput.value}%`;
+      powerValue.textContent = `${Math.round(aim.power * 100)}%`;
+      powerMeter.style.width = `${Math.round(aim.power * 100)}%`;
+      pullDistanceValue.textContent = `ระยะดึง ${Math.round(aim.pullDistance * 100)}%`;
+      cueDragHandle.style.transform = `translateY(${aim.pullDistance * 92}px)`;
       sendAim();
     }
 
@@ -266,8 +315,16 @@ export function renderGameScreen({
         1400,
       );
     };
-    const handleMatchShot = () => {
-      soundSystem.playCue();
+    const handleMatchShot = (payload) => {
+      if (payload.playerId === socketClient.session.playerId) return;
+      scene.animateCueStrike({
+        pullDistance: payload.shot?.pullDistance ?? 0,
+        opponent: true,
+        onContact: () => {
+          soundSystem.unlock();
+          soundSystem.playCue();
+        },
+      });
     };
     const handleRoomState = (nextRoom) => {
       currentRoom = nextRoom;
@@ -285,20 +342,13 @@ export function renderGameScreen({
       removeRoomListener,
     );
 
-    const handlePower = () => {
-      aim.power = Number(powerInput.value) / 100;
-      powerValue.textContent = `${powerInput.value}%`;
-      setLocalAim(aim);
-    };
-    powerInput.addEventListener('input', handlePower);
-    cleanups.push(() => powerInput.removeEventListener('input', handlePower));
-
     const updateSpin = (event) => {
       const rect = contactPad.getBoundingClientRect();
       const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
       aim.spin.x = (x - 0.5) * 2;
       aim.spin.y = (0.5 - y) * 2;
+      aim.contactPoint = { x, y };
       contactDot.style.left = `${x * 100}%`;
       contactDot.style.top = `${y * 100}%`;
       const horizontal = Math.abs(aim.spin.x) > 0.3
@@ -340,20 +390,144 @@ export function renderGameScreen({
         .removeEventListener('click', handleCenter);
     });
 
-    const handleShoot = async () => {
-      if (!isMyTurn() || currentMatch.shotInProgress) return;
-      soundSystem.unlock();
-      soundSystem.playCue();
+    function resetCueDrag() {
+      dragActive = false;
+      dragPointerId = null;
+      dragPullDistance = 0;
+      cueDragZone.classList.remove('dragging');
+      cueDragHandle.style.transform = 'translateY(0)';
+      setLocalAim({
+        ...aim,
+        power: 0.08,
+        pullDistance: 0,
+        preparing: false,
+      });
+    }
+
+    async function releaseCueShot() {
+      if (!dragActive) return;
+      dragActive = false;
+      cueDragZone.classList.remove('dragging');
+      const pullDistance = dragPullDistance;
+      if (pullDistance < 0.03) {
+        resetCueDrag();
+        return;
+      }
+
+      const shotAim = {
+        ...aim,
+        power: mapPullDistanceToPower(pullDistance),
+        pullDistance,
+        preparing: false,
+      };
+      setLocalAim(shotAim);
+      sendAim(true);
       const response = await socketClient.shoot({
-        angle: aim.angle,
-        power: aim.power,
-        spin: aim.spin,
+        angle: shotAim.angle,
+        power: shotAim.power,
+        spin: shotAim.spin,
+        contactPoint: shotAim.contactPoint,
+        pullDistance,
         shotId: crypto.randomUUID?.() ?? `shot-${Date.now()}`,
       });
-      if (!response.ok) toast.show(response.error);
+      if (!response.ok) {
+        toast.show(response.error);
+        resetCueDrag();
+        return;
+      }
+      scene.animateCueStrike({
+        pullDistance,
+        onContact: () => {
+          soundSystem.unlock();
+          soundSystem.playCue();
+        },
+      });
+      resetCueDrag();
+    }
+
+    function updateCueDrag(event) {
+      if (!dragActive || event.pointerId !== dragPointerId) return;
+      const maxPullPixels = getMaxPullPixels(
+        sensitivityPreset,
+        customPullDistance,
+      );
+      dragPullDistance = calculatePullDistance(
+        event.clientY - dragStartY,
+        maxPullPixels,
+      );
+      const power = mapPullDistanceToPower(dragPullDistance);
+      setLocalAim({
+        ...aim,
+        power,
+        pullDistance: dragPullDistance,
+        preparing: true,
+      });
+    }
+
+    const handleCueDragDown = (event) => {
+      if (!isMyTurn() || currentMatch.shotInProgress) return;
+      event.preventDefault();
+      dragActive = true;
+      dragPointerId = event.pointerId;
+      dragStartY = event.clientY;
+      dragPullDistance = 0;
+      cueDragZone.setPointerCapture?.(event.pointerId);
+      cueDragZone.classList.add('dragging');
+      setLocalAim({
+        ...aim,
+        power: 0.08,
+        pullDistance: 0,
+        preparing: true,
+      });
     };
-    shootButton.addEventListener('click', handleShoot);
-    cleanups.push(() => shootButton.removeEventListener('click', handleShoot));
+    const handleCueDragMove = (event) => {
+      event.preventDefault();
+      updateCueDrag(event);
+    };
+    const handleCueDragUp = (event) => {
+      if (event.pointerId !== dragPointerId) return;
+      updateCueDrag(event);
+      releaseCueShot();
+    };
+    const handleCueDragCancel = () => resetCueDrag();
+
+    cueDragZone.addEventListener('pointerdown', handleCueDragDown);
+    cueDragZone.addEventListener('pointermove', handleCueDragMove);
+    cueDragZone.addEventListener('pointerup', handleCueDragUp);
+    cueDragZone.addEventListener('pointercancel', handleCueDragCancel);
+    cleanups.push(() => {
+      cueDragZone.removeEventListener('pointerdown', handleCueDragDown);
+      cueDragZone.removeEventListener('pointermove', handleCueDragMove);
+      cueDragZone.removeEventListener('pointerup', handleCueDragUp);
+      cueDragZone.removeEventListener('pointercancel', handleCueDragCancel);
+    });
+
+    sensitivitySelect.value = sensitivityPreset;
+    customPullControl.hidden = sensitivityPreset !== 'custom';
+    customPullInput.value = customPullDistance;
+    customPullValue.textContent = `${customPullDistance}px`;
+    const handleSensitivity = () => {
+      sensitivityPreset = sensitivitySelect.value;
+      customPullControl.hidden = sensitivityPreset !== 'custom';
+      saveSettings({
+        cueSensitivity: sensitivityPreset,
+        customPullDistance,
+      });
+    };
+    const handleCustomPull = () => {
+      customPullDistance = Number(customPullInput.value);
+      customPullValue.textContent = `${customPullDistance}px`;
+      saveSettings({
+        cueSensitivity: sensitivityPreset,
+        customPullDistance,
+      });
+    };
+    sensitivitySelect.addEventListener('change', handleSensitivity);
+    customPullInput.addEventListener('input', handleCustomPull);
+    cleanups.push(() => {
+      sensitivitySelect.removeEventListener('change', handleSensitivity);
+      customPullInput.removeEventListener('input', handleCustomPull);
+    });
 
     element.querySelectorAll('[data-mode]').forEach((button) => {
       const handleMode = () => scene.setMode(button.dataset.mode);
