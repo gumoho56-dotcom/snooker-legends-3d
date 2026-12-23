@@ -9,7 +9,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "npm test && npm run build"
+    "check": "npm test && npm run build",
+    "server": "node server/src/server.js",
+    "dev:server": "node --watch server/src/server.js",
+    "dev:all": "concurrently \"npm run dev\" \"npm run dev:server\""
   },
   "repository": {
     "type": "git",

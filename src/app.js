@@ -1,10 +1,17 @@
 import { Toast } from './components/Toast.js';
 import { createAppStore } from './state/appStore.js';
 import { createTablePreview } from './three/TablePreview.js';
+import { SocketClient } from './multiplayer/SocketClient.js';
+import { ScreenManager } from './ui/ScreenManager.js';
+import {
+  renderCreateRoomScreen,
+  renderJoinRoomScreen,
+  renderLobbyScreen,
+} from './ui/RoomScreens.js';
+import { renderGameScreen } from './ui/GameScreen.js';
+import { SoundSystem } from './game/SoundSystem.js';
 
 const actionMessages = {
-  'create-room': 'ระบบสร้างห้องจะพร้อมใช้งานในขั้นถัดไป',
-  'join-room': 'ระบบเข้าร่วมห้องจะพร้อมใช้งานในขั้นถัดไป',
   friends: 'ยังไม่มีข้อความหรือคำเชิญเพื่อน',
   notifications: 'ยังไม่มีการแจ้งเตือนห้อง',
   settings: 'กำลังเปิดการตั้งค่า...',
@@ -19,6 +26,12 @@ export function bootstrapApplication({ root = document, windowObject = window } 
   const toastElement = root.querySelector('.toast');
   const toast = new Toast(toastElement);
   const cleanupCallbacks = [];
+  const socketClient = new SocketClient();
+  const soundSystem = new SoundSystem();
+  const screenManager = new ScreenManager({
+    menuElement: root.querySelector('.menu-shell'),
+    layerElement: root.querySelector('.screen-layer'),
+  });
   const actionTimes = new WeakMap();
   const repeatActionInterval = 350;
 
@@ -44,7 +57,68 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     windowObject.setTimeout(() => button.classList.remove('pressed'), 180);
 
     store.setState({ activeAction: action });
-    toast.show(actionMessages[action] ?? 'กำลังเตรียมหน้าจอ...');
+    soundSystem.playButton();
+    if (action === 'create-room') {
+      openCreateRoom();
+    } else if (action === 'join-room') {
+      openJoinRoom();
+    } else {
+      toast.show(actionMessages[action] ?? 'กำลังเตรียมหน้าจอ...');
+    }
+  }
+
+  async function ensureConnected() {
+    try {
+      await socketClient.connect();
+      return true;
+    } catch (error) {
+      toast.show(error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
+      return false;
+    }
+  }
+
+  function openLobby(room) {
+    renderLobbyScreen({
+      screenManager,
+      socketClient,
+      toast,
+      initialRoom: room,
+      onBack: () => screenManager.back(),
+      onGame: (currentRoom, currentMatch) => {
+        renderGameScreen({
+          screenManager,
+          socketClient,
+          toast,
+          room: currentRoom,
+          match: currentMatch,
+          onBack: () => screenManager.back(),
+          soundSystem,
+          settings: {},
+        });
+      },
+    });
+  }
+
+  async function openCreateRoom() {
+    if (!(await ensureConnected())) return;
+    renderCreateRoomScreen({
+      screenManager,
+      socketClient,
+      toast,
+      onBack: () => screenManager.back(),
+      onLobby: openLobby,
+    });
+  }
+
+  async function openJoinRoom() {
+    if (!(await ensureConnected())) return;
+    renderJoinRoomScreen({
+      screenManager,
+      socketClient,
+      toast,
+      onBack: () => screenManager.back(),
+      onLobby: openLobby,
+    });
   }
 
   root.querySelectorAll('[data-action]').forEach((button) => {
@@ -80,6 +154,9 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     store,
     destroy() {
       cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
+      screenManager.close();
+      socketClient.disconnect();
+      soundSystem.destroy();
       toast.destroy();
     },
   };

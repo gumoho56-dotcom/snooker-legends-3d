@@ -58,7 +58,7 @@ npm run check
 
 ## Deployment notes
 
-The current frontend can be built as static assets. Multiplayer requires a separate Node.js backend with persistent WebSocket support; static hosting alone cannot provide that backend.
+The Docker image runs the Vite frontend and the Node.js/Socket.IO backend together. A static-only host cannot provide the required persistent WebSocket connections.
 
 ### Docker
 
@@ -66,9 +66,9 @@ The repository includes a multi-stage Dockerfile for the current frontend:
 
 ```bash
 docker build -t snooker-legends-3d .
-docker run --rm -p 8080:80 snooker-legends-3d
+docker run --rm -p 8080:3001 snooker-legends-3d
 ```
 
 Open `http://localhost:8080`.
 
-The Docker image serves the Vite production build with nginx. It does not include the not-yet-implemented multiplayer backend.
+The Docker image serves the Vite production build and manages rooms, live player state, chat, and server-authoritative match physics through Socket.IO.
