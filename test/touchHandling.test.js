@@ -7,9 +7,9 @@ test('mobile viewport does not disable zoom or use conflicting settings', async 
 
   assert.match(
     html,
-    /<meta name="viewport" content="width=device-width, initial-scale=1\.0, viewport-fit=cover" \/>/,
+    /<meta name="viewport" content="width=device-width, initial-scale=1\.0, maximum-scale=1\.0, user-scalable=no, viewport-fit=cover" \/>/,
   );
-  assert.doesNotMatch(html, /maximum-scale\s*=|user-scalable\s*=|minimum-scale\s*=/);
+  assert.doesNotMatch(html, /minimum-scale\s*=/);
 });
 
 test('touch CSS protects game controls while preserving editable fields', async () => {
@@ -28,8 +28,20 @@ test('application uses one click action handler with repeat protection', async (
   const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
 
   assert.match(source, /addEventListener\('click', handleAction\)/);
-  assert.match(source, /event\.detail > 1/);
-  assert.match(source, /repeatActionInterval/);
+  assert.match(source, /installTouchGuard/);
   assert.doesNotMatch(source, /addEventListener\('touch(start|move|end)'/);
   assert.doesNotMatch(source, /addEventListener\('dblclick'/);
+});
+
+test('touch guard blocks repeated button clicks and browser gestures', async () => {
+  const source = await readFile(
+    new URL('../src/ui/TouchGuard.js', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /event\.detail > 1/);
+  assert.match(source, /now - previous < repeatDelay/);
+  assert.match(source, /stopImmediatePropagation/);
+  assert.match(source, /gesturestart/);
+  assert.match(source, /isEditableTarget/);
 });

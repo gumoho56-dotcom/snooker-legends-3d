@@ -4,6 +4,7 @@ import { createTablePreview } from './three/TablePreview.js';
 import { SocketClient } from './multiplayer/SocketClient.js';
 import { ScreenManager } from './ui/ScreenManager.js';
 import { OrientationManager } from './ui/OrientationManager.js';
+import { installTouchGuard } from './ui/TouchGuard.js';
 import {
   renderCreateRoomScreen,
   renderJoinRoomScreen,
@@ -37,8 +38,10 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     root,
     windowObject,
   });
-  const actionTimes = new WeakMap();
-  const repeatActionInterval = 350;
+  const removeTouchGuard = installTouchGuard({
+    root,
+    windowObject,
+  });
 
   function reportError(message, error) {
     console.error(message, error);
@@ -48,16 +51,6 @@ export function bootstrapApplication({ root = document, windowObject = window } 
   function handleAction(event) {
     const button = event.currentTarget;
     const action = button.dataset.action;
-    const now = windowObject.performance.now();
-    const previousActionTime = actionTimes.get(button) ?? 0;
-
-    if (event.detail > 1 || now - previousActionTime < repeatActionInterval) {
-      event.preventDefault();
-      return;
-    }
-
-    actionTimes.set(button, now);
-
     button.classList.add('pressed');
     windowObject.setTimeout(() => button.classList.remove('pressed'), 180);
 
@@ -175,6 +168,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
     store,
     destroy() {
       cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
+      removeTouchGuard();
       screenManager.close();
       orientationManager.destroy();
       socketClient.disconnect();

@@ -26,6 +26,7 @@ body,
 html,
 body {
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 body {
@@ -51,10 +52,12 @@ button,
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .game-interface {
   touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 .game-menu {
@@ -64,16 +67,25 @@ button,
 .gameplay,
 .game-canvas {
   touch-action: none;
+  overscroll-behavior: none;
 }
 
 .game-controls,
 button,
 .game-button {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .table-preview-canvas {
   touch-action: pan-y;
+}
+
+.screen-layer,
+.room-list,
+.chat-list {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
 }
 
 input,
