@@ -8,6 +8,7 @@ export class ARManager {
     tableGroup,
     socketClient,
     videoElement,
+    onCameraActive,
     onStatus,
   }) {
     this.renderer = renderer;
@@ -15,6 +16,7 @@ export class ARManager {
     this.tableGroup = tableGroup;
     this.socketClient = socketClient;
     this.videoElement = videoElement;
+    this.onCameraActive = onCameraActive ?? (() => {});
     this.cameraStream = null;
     this.cameraTrack = null;
     this.onStatus = onStatus ?? (() => {});
@@ -218,10 +220,12 @@ export class ARManager {
     this.videoElement.autoplay = true;
     this.videoElement.playsInline = true;
     this.videoElement.hidden = false;
+    this.onCameraActive(true, 'video');
     try {
       await this.videoElement.play();
     } catch (error) {
       this.onStatus('ไม่สามารถแสดงภาพกล้องได้ กรุณาลองอีกครั้ง');
+      this.stopCamera();
       throw error;
     }
   }
@@ -247,6 +251,7 @@ export class ARManager {
       this.videoElement.srcObject = null;
       this.videoElement.hidden = true;
     }
+    this.onCameraActive(false, 'video');
   }
 
   async start() {
@@ -277,6 +282,8 @@ export class ARManager {
       this.renderer.xr.enabled = true;
       this.renderer.xr.setReferenceSpaceType('local');
       await this.renderer.xr.setSession(this.session);
+      this.stopCamera();
+      this.onCameraActive(true, 'xr');
       if (this.videoElement) {
         this.videoElement.hidden = true;
       }

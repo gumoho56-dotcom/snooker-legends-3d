@@ -40,6 +40,10 @@ export function renderGameScreen({
 }) {
   screenManager.open(`
     <section class="gameplay screen-panel">
+      <div class="ar-camera-active" data-camera-active hidden>
+        <video class="ar-camera-video" data-ar-video autoplay muted playsinline hidden></video>
+        <span class="ar-center-dot" aria-hidden="true"></span>
+      </div>
       <header class="game-hud">
         <button class="back-button" type="button" data-back>‹ ออก</button>
         <div class="game-room-code">
@@ -59,7 +63,6 @@ export function renderGameScreen({
 
       <div class="game-layout">
         <section class="game-stage">
-          <video class="ar-camera-video" data-ar-video autoplay muted playsinline hidden></video>
           <canvas class="game-canvas" aria-label="โต๊ะสนุกเกอร์ 3D"></canvas>
           <div class="aiming-indicator" data-aiming>กำลังเตรียมการเล็ง</div>
           <div class="game-toast" data-game-toast></div>
@@ -202,6 +205,7 @@ export function renderGameScreen({
     const arPublish = element.querySelector('[data-ar-publish]');
     const arResolve = element.querySelector('[data-ar-resolve]');
     const arVideo = element.querySelector('[data-ar-video]');
+    const cameraActive = element.querySelector('[data-camera-active]');
     const cameraPermission = element.querySelector('[data-camera-permission]');
     const cameraPermit = element.querySelector('[data-camera-permit]');
     const cameraBack = element.querySelector('[data-camera-back]');
@@ -581,6 +585,11 @@ export function renderGameScreen({
       tableGroup: scene.getTableGroup(),
       socketClient,
       videoElement: arVideo,
+      onCameraActive: (active, mode) => {
+        cameraActive.hidden = !active;
+        cameraActive.classList.toggle('xr-active', active && mode === 'xr');
+        cameraActive.setAttribute('aria-hidden', active ? 'false' : 'true');
+      },
       onStatus: (message) => {
         arStatus.textContent = message;
       },
@@ -619,6 +628,7 @@ export function renderGameScreen({
     const handleCameraBack = () => {
       cameraPermission.hidden = true;
       arManager.stopCamera();
+      cameraActive.hidden = true;
     };
     const handleArPlace = async () => {
       const result = await arManager.placeAtHitTest();
@@ -652,6 +662,8 @@ export function renderGameScreen({
       arRotateRight.hidden = true;
       arReposition.hidden = false;
       arCancel.hidden = true;
+      arManager.stopCamera();
+      cameraActive.hidden = true;
     };
     const handleArPublish = async () => {
       if (!publishedAnchor) return;

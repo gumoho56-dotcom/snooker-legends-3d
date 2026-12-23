@@ -24,6 +24,7 @@ test('AR manager manages live video playback and track cleanup', async () => {
   assert.match(source, /videoElement\.muted = true/);
   assert.match(source, /videoElement\.playsInline = true/);
   assert.match(source, /await this\.videoElement\.play\(\)/);
+  assert.match(source, /onCameraActive\(true, 'xr'\)/);
   assert.match(source, /track\.stop\(\)/);
   assert.match(source, /srcObject = null/);
 });
@@ -38,4 +39,27 @@ test('game screen asks for camera permission before AR startup', async () => {
   assert.match(source, /อนุญาตและเปิดกล้อง/);
   assert.match(source, /requestRearCamera\(\)/);
   assert.match(source, /cameraPermission\.hidden = false/);
+});
+
+test('active camera view is fullscreen and contains only the center dot overlay', async () => {
+  const html = await readFile(
+    new URL('../index.html', import.meta.url),
+    'utf8',
+  );
+  const source = await readFile(
+    new URL('../src/ui/GameScreen.js', import.meta.url),
+    'utf8',
+  );
+  const css = await readFile(
+    new URL('../src/styles/screens.css', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /data-camera-active/);
+  assert.match(source, /class="ar-center-dot"/);
+  assert.match(css, /\.ar-camera-active\s*\{[^}]*position:\s*fixed/s);
+  assert.match(css, /\.ar-camera-active\s*\{[^}]*inset:\s*0/s);
+  assert.match(css, /\.ar-camera-video\s*\{[^}]*object-fit:\s*cover/s);
+  assert.match(css, /\.ar-center-dot\s*\{[^}]*left:\s*50%[^}]*top:\s*50%[^}]*transform:\s*translate\(-50%, -50%\)/s);
+  assert.match(css, /\.ar-camera-active\.xr-active\s*\{\s*background:\s*transparent/s);
 });
