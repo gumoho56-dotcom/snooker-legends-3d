@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#041b15" />
+    <meta name="description" content="SNOOKER LEGENDS 3D ONLINE - เกมสนุกเกอร์ออนไลน์ระดับตำนาน" />
+    <title>SNOOKER LEGENDS 3D ONLINE</title>
+  </head>
+  <body>
+    <div id="app" class="game-interface">
+      <main class="menu-shell game-menu">
+        <div class="ambient ambient-one"></div>
+        <div class="ambient ambient-two"></div>
+
+        <div class="topbar">
+          <header class="brand" aria-label="SNOOKER LEGENDS 3D ONLINE">
+            <div class="brand-mark" aria-hidden="true">
+              <span class="brand-ball"></span>
+            </div>
+            <div>
+              <p class="brand-kicker">สนุกเกอร์ระดับโลก</p>
+              <h1>SNOOKER <span>LEGENDS</span></h1>
+              <p class="brand-subtitle">3D ONLINE</p>
+            </div>
+          </header>
+
+          <div class="utility-actions" aria-label="เมนูเสริม">
+            <button class="utility-button" type="button" data-action="friends" aria-label="เพื่อนและแชท" title="เพื่อนและแชท">
+              <span aria-hidden="true">✉</span>
+            </button>
+            <button class="utility-button notification-button" type="button" data-action="notifications" aria-label="การแจ้งเตือนห้อง" title="การแจ้งเตือนห้อง">
+              <span aria-hidden="true">◉</span>
+              <b class="notification-badge">0</b>
+            </button>
+            <button class="utility-button" type="button" data-action="settings" aria-label="ตั้งค่า" title="ตั้งค่า">
+              <span aria-hidden="true">⚙</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="menu-grid" aria-label="เมนูหลัก">
+          <nav class="menu-actions" aria-label="ตัวเลือกเกม">
+            <button class="menu-button featured" type="button" data-action="create-room">
+              <span class="button-icon" aria-hidden="true">＋</span>
+              <span><b>สร้างห้อง</b><small>เป็นเจ้าของห้องของคุณ</small></span>
+              <span class="button-arrow" aria-hidden="true">›</span>
+            </button>
+            <button class="menu-button" type="button" data-action="join-room">
+              <span class="button-icon" aria-hidden="true">⌁</span>
+              <span><b>เข้าร่วมห้อง</b><small>ใส่รหัสห้องเพื่อเข้าเล่น</small></span>
+              <span class="button-arrow" aria-hidden="true">›</span>
+            </button>
+          </nav>
+
+          <section class="table-stage" aria-label="ภาพตัวอย่างโต๊ะสนุกเกอร์">
+            <div class="table-glow"></div>
+            <canvas id="table-preview" class="table-preview-canvas" aria-hidden="true"></canvas>
+            <div class="stage-badge">
+              <span class="live-dot"></span>
+              โต๊ะแข่งขันระดับมืออาชีพ
+            </div>
+            <div class="stage-label">
+              <span>โต๊ะแข่งขันระดับมืออาชีพ</span>
+              <b>โต๊ะ 12 ฟุต · ผ้าระดับแชมเปี้ยน</b>
+            </div>
+          </section>
+
+          <aside class="profile-panel" aria-label="โปรไฟล์ผู้เล่น">
+            <div class="profile-top">
+              <div class="avatar" aria-hidden="true">
+                <span>SL</span>
+              </div>
+              <div>
+                <p>ผู้เล่นมือใหม่ · ข้อมูลตัวอย่าง</p>
+                <h2>LEGEND_01</h2>
+              </div>
+              <span class="level">ระดับ 1</span>
+            </div>
+            <div class="rank-row">
+              <div><span>อันดับ</span><b>—</b></div>
+              <div><span>ชนะ</span><b>0</b></div>
+              <div><span>อัตราชนะ</span><b>—</b></div>
+            </div>
+            <div class="progress-label"><span>ความก้าวหน้า</span><b>0 / 100</b></div>
+            <div class="progress-track"><span></span></div>
+            <p class="profile-note">โปรไฟล์และสถิติจริงจะเชื่อมต่อเมื่อระบบบัญชีพร้อมใช้งาน</p>
+          </aside>
+        </section>
+
+        <footer class="menu-footer">
+          <span>© 2026 SNOOKER LEGENDS</span>
+          <span class="server-status"><i></i> เซิร์ฟเวอร์พร้อมใช้งาน</span>
+          <span>รุ่น 1.0 · เมนูหลัก</span>
+        </footer>
+      </main>
+
+      <div class="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

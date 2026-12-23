@@ -1,0 +1,98 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap');
+
+:root {
+  color: #eef8f3;
+  background: #020907;
+  font-family: 'Noto Sans Thai', system-ui, sans-serif;
+  font-synthesis: none;
+  --gold: #d6ad63;
+  --gold-light: #f2d897;
+  --emerald: #0c6b4c;
+  --emerald-bright: #11ad78;
+  --panel: rgba(5, 23, 18, 0.88);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+html,
+body {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  background:
+    radial-gradient(circle at 70% 35%, rgba(12, 107, 76, 0.22), transparent 30%),
+    radial-gradient(circle at 10% 80%, rgba(214, 173, 99, 0.08), transparent 28%),
+    #020907;
+}
+
+button {
+  font: inherit;
+}
+
+.game-interface,
+.game-menu,
+.gameplay,
+.game-controls,
+.game-canvas,
+button,
+.game-button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.game-interface {
+  touch-action: manipulation;
+}
+
+.game-menu {
+  touch-action: pan-y;
+}
+
+.gameplay,
+.game-canvas {
+  touch-action: none;
+}
+
+.game-controls,
+button,
+.game-button {
+  touch-action: manipulation;
+}
+
+.table-preview-canvas {
+  touch-action: pan-y;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+}
+
+canvas {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@supports (padding: env(safe-area-inset-bottom)) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
