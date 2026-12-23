@@ -516,11 +516,89 @@
   background: #03140f;
 }
 
+.ar-camera-video {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #020907;
+}
+
+.ar-camera-video[hidden] {
+  display: none;
+}
+
 .game-canvas {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
+}
+
+.camera-permission-screen {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(1, 10, 8, 0.94);
+  backdrop-filter: blur(14px);
+}
+
+.camera-permission-screen[hidden] {
+  display: none;
+}
+
+.camera-permission-card {
+  width: min(430px, 100%);
+  padding: 24px;
+  text-align: center;
+  border: 1px solid rgba(214, 173, 99, 0.4);
+  background: linear-gradient(145deg, rgba(10, 69, 52, 0.96), rgba(2, 15, 11, 0.98));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+}
+
+.camera-permission-card h2 {
+  margin: 12px 0 8px;
+  font: 600 25px 'Rajdhani', sans-serif;
+}
+
+.camera-permission-card p {
+  margin: 0 0 14px;
+  color: #9bb0a8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.camera-permission-card span {
+  display: block;
+  min-height: 34px;
+  margin-bottom: 10px;
+  color: #ffd5ce;
+  font-size: 11px;
+}
+
+.camera-permission-card button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.camera-permission-icon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  margin: 0 auto;
+  color: var(--gold-light);
+  border: 1px solid rgba(214, 173, 99, 0.5);
+  border-radius: 50%;
+  font-size: 24px;
+  box-shadow: 0 0 30px rgba(214, 173, 99, 0.12);
 }
 
 .game-controls {

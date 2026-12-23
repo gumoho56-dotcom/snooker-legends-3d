@@ -18,6 +18,7 @@ The repository currently completes the project foundation and PHASE 2 premium ma
 - Mobile touch handling that prevents double-tap zoom and text selection without blocking menu scrolling or editable fields
 - Landscape-first gameplay with Screen Orientation API locking and Thai portrait rotation fallback
 - Genuine WebXR hit-test AR placement with real-world metric table scale and locked placement
+- Rear-camera-only permission flow with live `getUserMedia()` video preview and track cleanup
 
 Room creation/joining, lobby readiness, server-authoritative match state, aim synchronization, chat, and fixed-timestep physics are implemented. Account/database persistence and genuine cross-device shared AR anchors require additional providers and credentials.
 
@@ -40,6 +41,18 @@ Room creation/joining, lobby readiness, server-authoritative match state, aim sy
 - Placement preview follows the detected surface, can be rotated, and locks after confirmation.
 - The table, balls, cue, and trajectory objects share one anchored transform.
 - Shared AR anchors are not claimed when only WebXR local anchors are available. A compatible cloud/shared-anchor provider and credentials are required for cross-device physical alignment.
+
+## Camera permission behavior
+
+- AR starts with a Thai permission screen before requesting camera access.
+- The browser is requested with `facingMode: { exact: "environment" }`.
+- Front/selfie cameras are never selected as a fallback.
+- If exact rear-camera constraints fail, available video devices are inspected and a rear-facing device is selected where exposed.
+- The live rear-camera stream is shown with `autoplay`, `muted`, and `playsinline`.
+- Permission denied, no rear camera, camera in use, unsupported browser, and startup failures have Thai error messages.
+- Camera tracks are stopped when leaving AR or destroying the game screen.
+- Camera access requires HTTPS or a secure localhost context.
+- Camera permission does not imply WebXR plane detection support. Unsupported browsers receive a clear limitation and the normal 3D fallback.
 
 ## Development
 

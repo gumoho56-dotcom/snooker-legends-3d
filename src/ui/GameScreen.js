@@ -59,6 +59,7 @@ export function renderGameScreen({
 
       <div class="game-layout">
         <section class="game-stage">
+          <video class="ar-camera-video" data-ar-video autoplay muted playsinline hidden></video>
           <canvas class="game-canvas" aria-label="โต๊ะสนุกเกอร์ 3D"></canvas>
           <div class="aiming-indicator" data-aiming>กำลังเตรียมการเล็ง</div>
           <div class="game-toast" data-game-toast></div>
@@ -121,6 +122,16 @@ export function renderGameScreen({
             <button type="button" data-ar-cancel hidden>ยกเลิก</button>
             <button type="button" data-ar-publish hidden>เผยแพร่จุดยึด</button>
             <button type="button" data-ar-resolve hidden>ค้นหาจุดยึดร่วม</button>
+          </div>
+          <div class="camera-permission-screen" data-camera-permission hidden>
+            <div class="camera-permission-card">
+              <div class="camera-permission-icon" aria-hidden="true">◉</div>
+              <h2>อนุญาตให้เข้าถึงกล้อง</h2>
+              <p>เกมต้องใช้กล้องหลังเพื่อสแกนพื้นและวางโต๊ะสนุกเกอร์ 3 มิติในพื้นที่จริง กรุณาอนุญาตให้ใช้กล้องเพื่อเริ่มต้น</p>
+              <span data-camera-error></span>
+              <button class="primary-button" type="button" data-camera-permit>อนุญาตและเปิดกล้อง</button>
+              <button class="secondary-button" type="button" data-camera-back>กลับ</button>
+            </div>
           </div>
           <div class="chat-panel game-chat">
             <header>
@@ -190,6 +201,11 @@ export function renderGameScreen({
     const arCancel = element.querySelector('[data-ar-cancel]');
     const arPublish = element.querySelector('[data-ar-publish]');
     const arResolve = element.querySelector('[data-ar-resolve]');
+    const arVideo = element.querySelector('[data-ar-video]');
+    const cameraPermission = element.querySelector('[data-camera-permission]');
+    const cameraPermit = element.querySelector('[data-camera-permit]');
+    const cameraBack = element.querySelector('[data-camera-back]');
+    const cameraError = element.querySelector('[data-camera-error]');
 
     function showGameToast(message) {
       gameToast.textContent = message;
@@ -564,18 +580,45 @@ export function renderGameScreen({
       scene: scene.getScene(),
       tableGroup: scene.getTableGroup(),
       socketClient,
+      videoElement: arVideo,
       onStatus: (message) => {
         arStatus.textContent = message;
       },
     });
     const handleArStart = async () => {
+      cameraPermission.hidden = false;
+      cameraError.textContent = '';
+    };
+    const handleCameraPermit = async () => {
+      cameraPermit.disabled = true;
+      cameraPermit.textContent = 'กำลังเปิดกล้องหลัง...';
+      cameraError.textContent = '';
+      const cameraResult = await arManager.requestRearCamera();
+      if (!cameraResult.ok) {
+        cameraError.textContent = cameraResult.error;
+        cameraPermit.disabled = false;
+        cameraPermit.textContent = 'ลองอีกครั้ง';
+        return;
+      }
       const result = await arManager.start();
       if (result.ok) {
+        cameraPermission.hidden = true;
         arPlace.hidden = false;
         arRotateLeft.hidden = false;
         arRotateRight.hidden = false;
         arCancel.hidden = false;
+      } else if (result.cameraPreview) {
+        cameraPermission.hidden = true;
+        arStatus.textContent = `${result.error} · ใช้โหมด 3D ปกติ`;
+      } else {
+        cameraError.textContent = result.error;
+        cameraPermit.disabled = false;
+        cameraPermit.textContent = 'ลองอีกครั้ง';
       }
+    };
+    const handleCameraBack = () => {
+      cameraPermission.hidden = true;
+      arManager.stopCamera();
     };
     const handleArPlace = async () => {
       const result = await arManager.placeAtHitTest();
@@ -620,6 +663,8 @@ export function renderGameScreen({
       if (!response.ok) arStatus.textContent = response.error;
     };
     arStart.addEventListener('click', handleArStart);
+    cameraPermit.addEventListener('click', handleCameraPermit);
+    cameraBack.addEventListener('click', handleCameraBack);
     arPlace.addEventListener('click', handleArPlace);
     arRotateLeft.addEventListener('click', handleArRotateLeft);
     arRotateRight.addEventListener('click', handleArRotateRight);
@@ -629,6 +674,8 @@ export function renderGameScreen({
     arResolve.addEventListener('click', handleArResolve);
     cleanups.push(() => {
       arStart.removeEventListener('click', handleArStart);
+      cameraPermit.removeEventListener('click', handleCameraPermit);
+      cameraBack.removeEventListener('click', handleCameraBack);
       arPlace.removeEventListener('click', handleArPlace);
       arRotateLeft.removeEventListener('click', handleArRotateLeft);
       arRotateRight.removeEventListener('click', handleArRotateRight);
@@ -638,9 +685,13 @@ export function renderGameScreen({
       arResolve.removeEventListener('click', handleArResolve);
     });
 
-    arManager.detect().then((detection) => {
-      arStatus.textContent = detection.message;
-      arStart.disabled = !detection.supported;
+    Promise.all([
+      arManager.detect(),
+      arManager.detectCamera(),
+    ]).then(([arDetection, cameraDetection]) => {
+      arStatus.textContent = cameraDetection.supported
+        ? arDetection.message
+        : cameraDetection.message;
     });
 
     scene.setARManager(arManager);

@@ -2,11 +2,21 @@ import * as THREE from 'three';
 import { SharedAnchorManager } from './SharedAnchorManager.js';
 
 export class ARManager {
-  constructor({ renderer, scene, tableGroup, socketClient, onStatus }) {
+  constructor({
+    renderer,
+    scene,
+    tableGroup,
+    socketClient,
+    videoElement,
+    onStatus,
+  }) {
     this.renderer = renderer;
     this.scene = scene;
     this.tableGroup = tableGroup;
     this.socketClient = socketClient;
+    this.videoElement = videoElement;
+    this.cameraStream = null;
+    this.cameraTrack = null;
     this.onStatus = onStatus ?? (() => {});
     this.session = null;
     this.hitTestSource = null;
@@ -21,6 +31,34 @@ export class ARManager {
     this.previousQuaternion = tableGroup.quaternion.clone();
     this.tableScale = 0.283;
     this.tableHeight = 0.85;
+    this.cameraPermissionStatus = null;
+    this.handleDeviceChange = () => {
+      if (
+        this.cameraTrack
+        && this.cameraTrack.readyState === 'ended'
+      ) {
+        this.stopCamera();
+        this.onStatus('กล้องถูกตัดการเชื่อมต่อ กรุณาลองอีกครั้ง');
+      }
+    };
+    this.handlePermissionChange = () => {
+      if (this.cameraPermissionStatus?.state === 'denied') {
+        this.stopCamera();
+        this.onStatus(
+          'คุณยังไม่ได้อนุญาตให้ใช้กล้อง กรุณาเปิดสิทธิ์กล้องในการตั้งค่าเบราว์เซอร์',
+        );
+      }
+    };
+    navigator.mediaDevices?.addEventListener?.(
+      'devicechange',
+      this.handleDeviceChange,
+    );
+    navigator.permissions?.query?.({ name: 'camera' }).then((status) => {
+      this.cameraPermissionStatus = status;
+      status.addEventListener?.('change', this.handlePermissionChange);
+    }).catch(() => {
+      // Permission change events are optional on some browsers.
+    });
     this.shared = new SharedAnchorManager({
       socketClient,
       onStatus,
@@ -50,11 +88,183 @@ export class ARManager {
     }
   }
 
+  async detectCamera() {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      return {
+        supported: false,
+        message: 'เบราว์เซอร์นี้ไม่รองรับระบบกล้อง AR',
+      };
+    }
+    return { supported: true, message: 'พร้อมขอสิทธิ์กล้องหลัง' };
+  }
+
+  getCameraError(error) {
+    const name = error?.name;
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'คุณยังไม่ได้อนุญาตให้ใช้กล้อง กรุณาเปิดสิทธิ์กล้องในการตั้งค่าเบราว์เซอร์';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'ไม่พบกล้องหลังบนอุปกรณ์นี้';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'กล้องกำลังถูกใช้งานโดยแอปอื่น';
+    }
+    if (name === 'OverconstrainedError') {
+      return 'ไม่พบกล้องหลังบนอุปกรณ์นี้';
+    }
+    if (name === 'SecurityError') {
+      return 'เบราว์เซอร์นี้ไม่รองรับระบบกล้อง AR';
+    }
+    return 'ไม่สามารถเปิดกล้องได้ กรุณาลองอีกครั้ง';
+  }
+
+  async findRearDevice() {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoDevices = devices.filter((device) => device.kind === 'videoinput');
+    return videoDevices.find((device) => {
+      const label = device.label.toLowerCase();
+      return (
+        label.includes('back')
+        || label.includes('rear')
+        || label.includes('environment')
+        || label.includes('หลัง')
+      );
+    }) ?? null;
+  }
+
+  async requestRearCamera() {
+    const cameraDetection = await this.detectCamera();
+    if (!cameraDetection.supported) {
+      this.onStatus(cameraDetection.message);
+      return { ok: false, error: cameraDetection.message };
+    }
+    if (this.isCameraStreamActive()) {
+      await this.showCameraPreview();
+      return { ok: true, stream: this.cameraStream };
+    }
+
+    this.stopCamera();
+    const constraints = {
+      audio: false,
+      video: {
+        facingMode: { exact: 'environment' },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+    };
+
+    try {
+      this.cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (error) {
+      if (error?.name === 'OverconstrainedError') {
+        try {
+          const rearDevice = await this.findRearDevice();
+          if (!rearDevice) {
+            throw new Error('ไม่พบกล้องหลังบนอุปกรณ์นี้');
+          }
+          this.cameraStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              deviceId: { exact: rearDevice.deviceId },
+              facingMode: { exact: 'environment' },
+            },
+          });
+        } catch (fallbackError) {
+          const message = fallbackError.message === 'ไม่พบกล้องหลังบนอุปกรณ์นี้'
+            ? fallbackError.message
+            : this.getCameraError(fallbackError);
+          this.onStatus(message);
+          return { ok: false, error: message };
+        }
+      } else {
+        const message = this.getCameraError(error);
+        this.onStatus(message);
+        return { ok: false, error: message };
+      }
+    }
+
+    this.cameraTrack = this.cameraStream.getVideoTracks()[0] ?? null;
+    if (!this.cameraTrack) {
+      this.stopCamera();
+      return { ok: false, error: 'ไม่พบกล้องหลังบนอุปกรณ์นี้' };
+    }
+
+    const settings = this.cameraTrack.getSettings?.() ?? {};
+    const label = this.cameraTrack.label.toLowerCase();
+    const isFrontLabel = label.includes('front')
+      || label.includes('selfie')
+      || label.includes('หน้า');
+    if (settings.facingMode === 'user' || isFrontLabel) {
+      this.stopCamera();
+      return { ok: false, error: 'ไม่พบกล้องหลังบนอุปกรณ์นี้' };
+    }
+    this.cameraTrack.addEventListener?.('ended', this.handleDeviceChange);
+
+    try {
+      await this.showCameraPreview();
+    } catch (error) {
+      const message = this.getCameraError(error);
+      this.onStatus(message);
+      return { ok: false, error: message };
+    }
+    this.onStatus('กล้องหลังพร้อมใช้งาน');
+    return { ok: true, stream: this.cameraStream };
+  }
+
+  async showCameraPreview() {
+    if (!this.videoElement || !this.cameraStream) return;
+    this.videoElement.srcObject = this.cameraStream;
+    this.videoElement.muted = true;
+    this.videoElement.autoplay = true;
+    this.videoElement.playsInline = true;
+    this.videoElement.hidden = false;
+    try {
+      await this.videoElement.play();
+    } catch (error) {
+      this.onStatus('ไม่สามารถแสดงภาพกล้องได้ กรุณาลองอีกครั้ง');
+      throw error;
+    }
+  }
+
+  isCameraStreamActive() {
+    return Boolean(
+      this.cameraStream
+      && (
+        this.cameraStream.active
+        || this.cameraStream.getTracks().some(
+          (track) => track.readyState === 'live',
+        )
+      ),
+    );
+  }
+
+  stopCamera() {
+    this.cameraStream?.getTracks().forEach((track) => track.stop());
+    this.cameraStream = null;
+    this.cameraTrack = null;
+    if (this.videoElement) {
+      this.videoElement.pause();
+      this.videoElement.srcObject = null;
+      this.videoElement.hidden = true;
+    }
+  }
+
   async start() {
+    if (!this.isCameraStreamActive()) {
+      const cameraResult = await this.requestRearCamera();
+      if (!cameraResult.ok) {
+        return cameraResult;
+      }
+    }
     const detection = await this.detect();
     if (!detection.supported) {
       this.onStatus(detection.message);
-      return { ok: false, error: detection.message };
+      this.scene.background = null;
+      return {
+        ok: false,
+        cameraPreview: true,
+        error: detection.message,
+      };
     }
 
     try {
@@ -67,12 +277,16 @@ export class ARManager {
       this.renderer.xr.enabled = true;
       this.renderer.xr.setReferenceSpaceType('local');
       await this.renderer.xr.setSession(this.session);
+      if (this.videoElement) {
+        this.videoElement.hidden = true;
+      }
       const viewerSpace = await this.session.requestReferenceSpace('viewer');
       this.hitTestSource = await this.session.requestHitTestSource({
         space: viewerSpace,
       });
       this.session.addEventListener('end', () => {
         this.onStatus('เซสชัน AR สิ้นสุดแล้ว');
+        this.stopCamera();
       });
       this.applyARObjectScale();
       this.tableGroup.scale.setScalar(this.tableScale);
@@ -237,6 +451,15 @@ export class ARManager {
     this.hitTestSource = null;
     this.session?.end();
     this.session = null;
+    navigator.mediaDevices?.removeEventListener?.(
+      'devicechange',
+      this.handleDeviceChange,
+    );
+    this.cameraPermissionStatus?.removeEventListener?.(
+      'change',
+      this.handlePermissionChange,
+    );
+    this.stopCamera();
     this.confirmed = false;
     this.previewPose = null;
     this.previewHitTestResult = null;
