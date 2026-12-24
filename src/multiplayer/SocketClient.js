@@ -27,6 +27,7 @@ export class SocketClient {
     this.session = readSession();
     this.connected = false;
     this.listeners = new Map();
+    this.aimSequence = 0;
   }
 
   connect() {
@@ -147,7 +148,11 @@ export class SocketClient {
   }
 
   sendAim(aim) {
-    this.socket?.emit('match:aim', aim);
+    this.socket?.emit('match:aim', {
+      ...aim,
+      sequence: ++this.aimSequence,
+      timestamp: Date.now(),
+    });
   }
 
   shoot(shot) {

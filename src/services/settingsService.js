@@ -9,6 +9,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   cueStyle: 'classic-wood',
   cueSensitivity: 'normal',
   customPullDistance: 180,
+  aimingMode: 'independent',
+  aimingSensitivity: 1,
 });
 
 export function getSettings() {

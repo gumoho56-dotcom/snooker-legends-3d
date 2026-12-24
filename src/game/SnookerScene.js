@@ -5,6 +5,13 @@ import {
   SPOTS,
   TABLE,
 } from './PhysicsCore.js';
+import {
+  normalizeAngle,
+  tableLocalDirectionToWorld,
+  worldDirectionToTableLocal,
+} from './AimingCoordinateSystem.js';
+import { CameraRelativeAimingController } from './CameraRelativeAimingController.js';
+import { DeviceOrientationService } from './DeviceOrientationService.js';
 
 const CLOTH_COLORS = {
   'classic-green': 0x087b54,
@@ -459,6 +466,22 @@ export function createSnookerScene(canvas, options = {}) {
     spin: { x: 0, y: 0 },
   };
   let interactionMode = 'aim';
+  let cameraSensitivity = 1;
+  const aimingController = new CameraRelativeAimingController({
+    mode: options.aimingMode ?? 'independent',
+    baseAngle: 0,
+  });
+  const orientationService = new DeviceOrientationService({
+    onUpdate: (relativeYaw) => {
+      const angle = aimingController.updateFromSensor(relativeYaw);
+      if (aimingController.mode !== 'camera-relative') return;
+      setAim({
+        ...aim,
+        angle,
+      });
+      callbacks.onAim?.(aim);
+    },
+  });
   let callbacks = {};
   const pointers = new Map();
   let lastPointer = null;
@@ -497,10 +520,18 @@ export function createSnookerScene(canvas, options = {}) {
       cueMeshToUpdate.visible = false;
       return;
     }
+    const worldDirection = tableLocalDirectionToWorld(
+      gameRoot,
+      aimState.angle,
+    );
+    const tableAngle = worldDirectionToTableLocal(
+      gameRoot,
+      worldDirection,
+    );
     const direction = new THREE.Vector3(
-      Math.cos(aimState.angle),
+      Math.cos(tableAngle),
       0,
-      Math.sin(aimState.angle),
+      Math.sin(tableAngle),
     );
     const pullDistance = Math.max(
       0,
@@ -623,6 +654,7 @@ export function createSnookerScene(canvas, options = {}) {
         y: Math.max(0, Math.min(1, Number(nextAim?.contactPoint?.y) || 0.5)),
       },
     };
+    aimingController.setAimAngle(aim.angle);
     updateAimVisuals();
   }
 
@@ -688,6 +720,40 @@ export function createSnookerScene(canvas, options = {}) {
     interactionMode = mode === 'camera' ? 'camera' : 'aim';
     updateCueVisibility();
     callbacks.onMode?.(interactionMode);
+  }
+
+  function setAimingMode(mode) {
+    aimingController.setMode(mode);
+    if (mode === 'camera-relative') {
+      aimingController.calibrate(0);
+    }
+  }
+
+  async function requestOrientationPermission() {
+    return orientationService.requestPermission();
+  }
+
+  function calibrateOrientation() {
+    const calibrated = orientationService.calibrate();
+    if (calibrated) {
+      aimingController.calibrate(0);
+    }
+    return calibrated;
+  }
+
+  function setAimingSensitivity(sensitivity) {
+    orientationService.setSensitivity(sensitivity);
+  }
+
+  function setCameraSensitivity(sensitivity) {
+    const rawSensitivity = Number(sensitivity) || 1;
+    const normalizedSensitivity = rawSensitivity > 2
+      ? rawSensitivity / 50
+      : rawSensitivity;
+    cameraSensitivity = Math.max(
+      0.15,
+      Math.min(2, normalizedSensitivity),
+    );
   }
 
   function animateCueStrike({
@@ -830,12 +896,22 @@ export function createSnookerScene(canvas, options = {}) {
     lastPointer = { x: event.clientX, y: event.clientY };
 
     if (interactionMode === 'camera') {
-      cameraState.angle -= dx * 0.008;
+      cameraState.angle -= dx * 0.008 * cameraSensitivity;
       cameraState.elevation = Math.max(
         0.24,
-        Math.min(1.48, cameraState.elevation + dy * 0.006),
+        Math.min(1.48, cameraState.elevation + dy * 0.006 * cameraSensitivity),
       );
       updateCamera();
+      if (aimingController.mode === 'camera-relative') {
+        const cameraRelativeAngle = normalizeAngle(
+          cameraState.angle + Math.PI,
+        );
+        setAim({
+          ...aim,
+          angle: cameraRelativeAngle,
+        });
+        callbacks.onAim?.(aim);
+      }
       return;
     }
 
@@ -893,6 +969,11 @@ export function createSnookerScene(canvas, options = {}) {
       callbacks = nextCallbacks;
     },
     setARManager,
+    setAimingMode,
+    requestOrientationPermission,
+    calibrateOrientation,
+    setAimingSensitivity,
+    setCameraSensitivity,
     setRenderStage,
     setAim,
     animateCueStrike,
@@ -910,6 +991,7 @@ export function createSnookerScene(canvas, options = {}) {
       return predictTrajectory(currentBalls(), aim);
     },
     destroy() {
+      orientationService.stop();
       renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
       canvas.removeEventListener('pointerdown', handlePointerDown);

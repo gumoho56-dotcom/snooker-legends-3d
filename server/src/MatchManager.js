@@ -38,6 +38,7 @@ function createMatchState(room) {
     firstContact: null,
     lastShotResult: null,
     aimStates: {},
+    aimSequences: {},
     frameComplete: false,
     winnerId: null,
     updatedAt: Date.now(),
@@ -82,6 +83,16 @@ export class MatchManager {
     const currentPlayer = match.players[match.turnIndex];
     if (currentPlayer.id !== playerId) return null;
     const angle = normalizeAngle(safeNumber(aim.angle, 0));
+    const sequence = safeNumber(aim.sequence, null);
+    if (
+      sequence !== null
+      && sequence <= (match.aimSequences[playerId] ?? -1)
+    ) {
+      return null;
+    }
+    if (sequence !== null) {
+      match.aimSequences[playerId] = sequence;
+    }
     const power = Math.max(0.08, Math.min(1, safeNumber(aim.power, 0.5)));
     const pullDistance = Math.max(0, Math.min(1, safeNumber(aim.pullDistance, 0)));
     const contactPoint = {
@@ -100,6 +111,8 @@ export class MatchManager {
       pullDistance,
       preparing: Boolean(aim.preparing),
       contactPoint,
+      sequence,
+      timestamp: safeNumber(aim.timestamp, this.now()),
       updatedAt: this.now(),
     };
     match.updatedAt = this.now();

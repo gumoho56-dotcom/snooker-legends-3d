@@ -8,6 +8,7 @@ import {
   mapPullDistanceToPower,
   SENSITIVITY_PRESETS,
 } from '../game/CueDragController.js';
+import { OpponentAimingController } from '../game/OpponentAimingController.js';
 
 function escapeHtml(value) {
   const element = document.createElement('span');
@@ -88,6 +89,25 @@ export function renderGameScreen({
           <div class="control-tabs">
             <button class="active" type="button" data-mode="aim">โหมดเล็ง</button>
             <button type="button" data-mode="camera">หมุนกล้อง</button>
+          </div>
+          <div class="aiming-mode-control">
+            <label>
+              <span>โหมดการเล็ง</span>
+              <select data-aim-mode>
+                <option value="independent">กล้องกับเล็งแยกกัน</option>
+                <option value="camera-relative">เล็งตามทิศทางกล้อง</option>
+              </select>
+            </label>
+            <button type="button" data-orientation-start>ใช้เซ็นเซอร์อุปกรณ์</button>
+            <button type="button" data-orientation-calibrate>ปรับทิศทางใหม่</button>
+            <label>
+              <span>ความไวกล้อง <b data-camera-sensitivity-value></b></span>
+              <input data-camera-sensitivity type="range" min="15" max="200" value="50" />
+            </label>
+            <label>
+              <span>ความไวเซ็นเซอร์ <b data-aiming-sensitivity-value></b></span>
+              <input data-aiming-sensitivity type="range" min="15" max="200" value="100" />
+            </label>
           </div>
           <div class="cue-drag-control">
             <div class="cue-meter-label">
@@ -185,6 +205,8 @@ export function renderGameScreen({
     let lastPhysicsEvent = '';
     let arManager = null;
     let publishedAnchor = null;
+    const opponentAiming = new OpponentAimingController();
+    let opponentInterpolationFrame = 0;
     const isHost = currentRoom.hostId === socketClient.session.playerId;
 
     const turnElement = element.querySelector('[data-turn]');
@@ -215,6 +237,13 @@ export function renderGameScreen({
     const arCancel = element.querySelector('[data-ar-cancel]');
     const arPublish = element.querySelector('[data-ar-publish]');
     const arResolve = element.querySelector('[data-ar-resolve]');
+    const aimModeSelect = element.querySelector('[data-aim-mode]');
+    const orientationStart = element.querySelector('[data-orientation-start]');
+    const orientationCalibrate = element.querySelector('[data-orientation-calibrate]');
+    const cameraSensitivityInput = element.querySelector('[data-camera-sensitivity]');
+    const cameraSensitivityValue = element.querySelector('[data-camera-sensitivity-value]');
+    const aimingSensitivityInput = element.querySelector('[data-aiming-sensitivity]');
+    const aimingSensitivityValue = element.querySelector('[data-aiming-sensitivity-value]');
     const gameStage = element.querySelector('.game-stage');
     const dragZones = [cueDragZone, arHandGrip];
     const dragHandles = [cueDragHandle, arHandGrip];
@@ -342,13 +371,23 @@ export function renderGameScreen({
     });
     scene.setCloth(room.clothColor);
     scene.setCue(room.cueStyle);
+    scene.setAimingMode(personalSettings.aimingMode ?? 'independent');
+    scene.setAimingSensitivity(personalSettings.aimingSensitivity ?? 1);
+    scene.setCameraSensitivity(personalSettings.cameraSensitivity ?? 1);
+    cameraSensitivityInput.value = personalSettings.cameraSensitivity ?? 50;
+    aimingSensitivityInput.value = Math.round(
+      (personalSettings.aimingSensitivity ?? 1) * 100,
+    );
+    cameraSensitivityValue.textContent = `${cameraSensitivityInput.value}%`;
+    aimingSensitivityValue.textContent = `${aimingSensitivityInput.value}%`;
+    aimModeSelect.value = personalSettings.aimingMode ?? 'independent';
     scene.updateMatch(match);
     scene.setAim(aim);
 
     const handleMatchState = (nextMatch) => applyMatch(nextMatch);
     const handleMatchAim = (payload) => {
       if (payload.playerId === socketClient.session.playerId) return;
-      scene.setOpponentAim(payload.aim);
+      opponentAiming.setTarget(payload.aim);
       aimingIndicator.textContent = `${payload.playerId === currentRoom.hostId ? 'เจ้าของห้อง' : 'เพื่อน'} กำลังเล็ง`;
       aimingIndicator.classList.add('visible');
       clearTimeout(handleMatchAim.timer);
@@ -383,6 +422,16 @@ export function renderGameScreen({
       removeShotListener,
       removeRoomListener,
     );
+
+    function updateOpponentAiming() {
+      const interpolated = opponentAiming.update();
+      if (interpolated) {
+        scene.setOpponentAim(interpolated);
+      }
+      opponentInterpolationFrame = requestAnimationFrame(updateOpponentAiming);
+    }
+    opponentInterpolationFrame = requestAnimationFrame(updateOpponentAiming);
+    cleanups.push(() => cancelAnimationFrame(opponentInterpolationFrame));
 
     const updateSpin = (event) => {
       const rect = contactPad.getBoundingClientRect();
@@ -570,6 +619,48 @@ export function renderGameScreen({
         customPullDistance,
       });
     };
+
+    const handleAimMode = () => {
+      scene.setAimingMode(aimModeSelect.value);
+      saveSettings({ aimingMode: aimModeSelect.value });
+    };
+    const handleOrientationStart = async () => {
+      const result = await scene.requestOrientationPermission();
+      if (!result.ok && !result.unavailable) {
+        toast.show(result.denied
+          ? 'ยังไม่ได้อนุญาตให้ใช้เซ็นเซอร์อุปกรณ์'
+          : 'ไม่สามารถใช้เซ็นเซอร์อุปกรณ์ได้');
+      }
+    };
+    const handleOrientationCalibrate = () => {
+      if (!scene.calibrateOrientation()) {
+        toast.show('ยังไม่มีข้อมูลเซ็นเซอร์สำหรับปรับทิศทาง');
+      }
+    };
+    const handleCameraSensitivity = () => {
+      const value = Number(cameraSensitivityInput.value);
+      cameraSensitivityValue.textContent = `${value}%`;
+      scene.setCameraSensitivity(value);
+      saveSettings({ cameraSensitivity: value });
+    };
+    const handleAimingSensitivity = () => {
+      const value = Number(aimingSensitivityInput.value);
+      aimingSensitivityValue.textContent = `${value}%`;
+      scene.setAimingSensitivity(value / 100);
+      saveSettings({ aimingSensitivity: value / 100 });
+    };
+    aimModeSelect.addEventListener('change', handleAimMode);
+    orientationStart.addEventListener('click', handleOrientationStart);
+    orientationCalibrate.addEventListener('click', handleOrientationCalibrate);
+    cameraSensitivityInput.addEventListener('input', handleCameraSensitivity);
+    aimingSensitivityInput.addEventListener('input', handleAimingSensitivity);
+    cleanups.push(() => {
+      aimModeSelect.removeEventListener('change', handleAimMode);
+      orientationStart.removeEventListener('click', handleOrientationStart);
+      orientationCalibrate.removeEventListener('click', handleOrientationCalibrate);
+      cameraSensitivityInput.removeEventListener('input', handleCameraSensitivity);
+      aimingSensitivityInput.removeEventListener('input', handleAimingSensitivity);
+    });
     const handleCustomPull = () => {
       customPullDistance = Number(customPullInput.value);
       customPullValue.textContent = `${customPullDistance}px`;
@@ -645,6 +736,7 @@ export function renderGameScreen({
       cameraPermit.disabled = true;
       cameraPermit.textContent = 'กำลังเปิดกล้องหลัง...';
       cameraError.textContent = '';
+      await scene.requestOrientationPermission();
       const cameraResult = await arManager.requestRearCamera();
       if (!cameraResult.ok) {
         cameraError.textContent = cameraResult.error;
@@ -754,6 +846,7 @@ export function renderGameScreen({
     updateHUD();
     return () => {
       cleanups.splice(0).forEach((cleanup) => cleanup());
+      opponentAiming.clear();
       arManager?.stop();
       scene.destroy();
     };
