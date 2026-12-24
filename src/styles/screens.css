@@ -524,6 +524,7 @@
   height: 100vh;
   overflow: hidden;
   background: #000;
+  pointer-events: none;
 }
 
 .ar-camera-active[hidden] {
@@ -547,6 +548,15 @@
   padding: 0;
 }
 
+.ar-camera-active .game-canvas {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .ar-camera-video[hidden] {
   display: none;
 }
@@ -562,6 +572,129 @@
   background: #fff;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+.ar-hand-grip {
+  position: absolute;
+  z-index: 4;
+  right: max(16px, env(safe-area-inset-right));
+  top: 50%;
+  width: 82px;
+  height: 190px;
+  transform: translateY(calc(-50% + var(--pull-offset, 0px)));
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ar-hand-grip.disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.ar-hand-grip.dragging {
+  filter: drop-shadow(0 0 12px rgba(242, 216, 151, 0.45));
+}
+
+.ar-cue-shaft {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 10px;
+  height: 148px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, #4b2814, #d8ad68 48%, #6d391d);
+  box-shadow: 4px 5px 12px rgba(0, 0, 0, 0.55);
+  transform: translateX(-50%) rotate(8deg);
+  transform-origin: 50% 100%;
+}
+
+.ar-cue-butt {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  width: 25px;
+  height: 42px;
+  border-radius: 12px 12px 7px 7px;
+  background:
+    linear-gradient(90deg, #25140d, #8e5a2d 48%, #2b170d);
+  transform: translateX(-50%) rotate(8deg);
+  box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.62);
+}
+
+.ar-hand-palm {
+  position: absolute;
+  left: 30px;
+  bottom: 56px;
+  width: 46px;
+  height: 58px;
+  border-radius: 22px 24px 18px 18px;
+  background:
+    radial-gradient(circle at 35% 30%, #efbd8f, #bd7959 64%, #754637);
+  box-shadow:
+    inset -7px -8px 14px rgba(78, 42, 31, 0.38),
+    5px 8px 16px rgba(0, 0, 0, 0.48);
+  transform: rotate(-7deg);
+}
+
+.ar-hand-thumb,
+.ar-hand-finger {
+  position: absolute;
+  z-index: 2;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #9c6048, #e7ad83);
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.38);
+}
+
+.ar-hand-thumb {
+  left: 23px;
+  bottom: 83px;
+  width: 20px;
+  height: 47px;
+  transform: rotate(33deg);
+}
+
+.ar-hand-finger {
+  left: 53px;
+  width: 15px;
+  height: 50px;
+}
+
+.ar-hand-finger-one {
+  bottom: 77px;
+  transform: rotate(-12deg);
+}
+
+.ar-hand-finger-two {
+  bottom: 64px;
+  transform: rotate(-5deg);
+}
+
+.ar-power-meter {
+  position: absolute;
+  z-index: 4;
+  right: max(106px, calc(env(safe-area-inset-right) + 106px));
+  top: 50%;
+  width: 5px;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ar-power-meter span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(0deg, #39d49c, #f2d897);
+  transition: height 40ms linear;
 }
 
 .game-canvas {

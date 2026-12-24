@@ -284,7 +284,7 @@ function createBallMesh(type) {
 export function createSnookerScene(canvas, options = {}) {
   if (!canvas) throw new Error('ไม่พบ canvas สำหรับโต๊ะสนุกเกอร์');
 
-  const stage = canvas.parentElement;
+  let stage = canvas.parentElement;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x03140f);
   scene.fog = new THREE.FogExp2(0x03140f, 0.018);
@@ -410,6 +410,14 @@ export function createSnookerScene(canvas, options = {}) {
   resizeObserver.observe(stage);
   resize();
   updateCamera();
+
+  function setRenderStage(nextStage) {
+    if (!nextStage || nextStage === stage) return;
+    resizeObserver.unobserve(stage);
+    stage = nextStage;
+    resizeObserver.observe(stage);
+    resize();
+  }
 
   let match = null;
   let arManager = null;
@@ -859,6 +867,7 @@ export function createSnookerScene(canvas, options = {}) {
       callbacks = nextCallbacks;
     },
     setARManager,
+    setRenderStage,
     setAim,
     animateCueStrike,
     setOpponentAim,

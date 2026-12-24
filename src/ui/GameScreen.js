@@ -42,6 +42,15 @@ export function renderGameScreen({
     <section class="gameplay screen-panel">
       <div class="ar-camera-active" data-camera-active hidden>
         <video class="ar-camera-video" data-ar-video autoplay muted playsinline hidden></video>
+        <div class="ar-hand-grip" data-ar-hand-grip role="button" aria-label="ลากคิวเพื่อแทง">
+          <span class="ar-cue-shaft"></span>
+          <span class="ar-cue-butt"></span>
+          <span class="ar-hand-palm"></span>
+          <span class="ar-hand-thumb"></span>
+          <span class="ar-hand-finger ar-hand-finger-one"></span>
+          <span class="ar-hand-finger ar-hand-finger-two"></span>
+        </div>
+        <div class="ar-power-meter" aria-hidden="true"><span data-ar-power-meter></span></div>
         <span class="ar-center-dot" aria-hidden="true"></span>
       </div>
       <header class="game-hud">
@@ -187,6 +196,8 @@ export function renderGameScreen({
     const pullDistanceValue = element.querySelector('[data-pull-distance]');
     const cueDragZone = element.querySelector('[data-cue-drag-zone]');
     const cueDragHandle = element.querySelector('[data-cue-drag-handle]');
+    const arHandGrip = element.querySelector('[data-ar-hand-grip]');
+    const arPowerMeter = element.querySelector('[data-ar-power-meter]');
     const sensitivitySelect = element.querySelector('[data-sensitivity]');
     const customPullControl = element.querySelector('[data-custom-pull-control]');
     const customPullInput = element.querySelector('[data-custom-pull]');
@@ -204,6 +215,10 @@ export function renderGameScreen({
     const arCancel = element.querySelector('[data-ar-cancel]');
     const arPublish = element.querySelector('[data-ar-publish]');
     const arResolve = element.querySelector('[data-ar-resolve]');
+    const gameStage = element.querySelector('.game-stage');
+    const dragZones = [cueDragZone, arHandGrip];
+    const dragHandles = [cueDragHandle, arHandGrip];
+    let activeDragZone = null;
     const arVideo = element.querySelector('[data-ar-video]');
     const cameraActive = element.querySelector('[data-camera-active]');
     const cameraPermission = element.querySelector('[data-camera-permission]');
@@ -239,14 +254,11 @@ export function renderGameScreen({
           <strong>${player.score}</strong>
         </div>
       `).join('');
-      cueDragZone.classList.toggle(
-        'disabled',
-        !isMyTurn() || currentMatch.shotInProgress,
-      );
-      cueDragZone.setAttribute(
-        'aria-disabled',
-        !isMyTurn() || currentMatch.shotInProgress ? 'true' : 'false',
-      );
+      const dragDisabled = !isMyTurn() || currentMatch.shotInProgress;
+      dragZones.forEach((zone) => {
+        zone.classList.toggle('disabled', dragDisabled);
+        zone.setAttribute('aria-disabled', dragDisabled ? 'true' : 'false');
+      });
       if (currentMatch.frameComplete) {
         const winner = currentMatch.players.find(
           (player) => player.id === currentMatch.winnerId,
@@ -303,8 +315,18 @@ export function renderGameScreen({
       scene.setAim(aim);
       powerValue.textContent = `${Math.round(aim.power * 100)}%`;
       powerMeter.style.width = `${Math.round(aim.power * 100)}%`;
+      arPowerMeter.style.height = `${Math.round(aim.power * 100)}%`;
       pullDistanceValue.textContent = `ระยะดึง ${Math.round(aim.pullDistance * 100)}%`;
-      cueDragHandle.style.transform = `translateY(${aim.pullDistance * 92}px)`;
+      dragHandles.forEach((handle) => {
+        if (handle === arHandGrip) {
+          handle.style.setProperty(
+            '--pull-offset',
+            `${aim.pullDistance * 92}px`,
+          );
+        } else {
+          handle.style.transform = `translateY(${aim.pullDistance * 92}px)`;
+        }
+      });
       sendAim();
     }
 
@@ -414,8 +436,16 @@ export function renderGameScreen({
       dragActive = false;
       dragPointerId = null;
       dragPullDistance = 0;
-      cueDragZone.classList.remove('dragging');
-      cueDragHandle.style.transform = 'translateY(0)';
+      activeDragZone = null;
+      dragZones.forEach((zone) => zone.classList.remove('dragging'));
+      dragHandles.forEach((handle) => {
+        if (handle === arHandGrip) {
+          handle.style.setProperty('--pull-offset', '0px');
+        } else {
+          handle.style.transform = 'translateY(0)';
+        }
+      });
+      arPowerMeter.style.height = '0';
       setLocalAim({
         ...aim,
         power: 0.08,
@@ -427,7 +457,7 @@ export function renderGameScreen({
     async function releaseCueShot() {
       if (!dragActive) return;
       dragActive = false;
-      cueDragZone.classList.remove('dragging');
+      dragZones.forEach((zone) => zone.classList.remove('dragging'));
       const pullDistance = dragPullDistance;
       if (pullDistance < 0.03) {
         resetCueDrag();
@@ -488,11 +518,13 @@ export function renderGameScreen({
       if (!isMyTurn() || currentMatch.shotInProgress) return;
       event.preventDefault();
       dragActive = true;
+      activeDragZone = event.currentTarget;
       dragPointerId = event.pointerId;
       dragStartY = event.clientY;
       dragPullDistance = 0;
-      cueDragZone.setPointerCapture?.(event.pointerId);
-      cueDragZone.classList.add('dragging');
+      activeDragZone.setPointerCapture?.(event.pointerId);
+      dragZones.forEach((zone) => zone.classList.remove('dragging'));
+      activeDragZone.classList.add('dragging');
       setLocalAim({
         ...aim,
         power: 0.08,
@@ -511,15 +543,19 @@ export function renderGameScreen({
     };
     const handleCueDragCancel = () => resetCueDrag();
 
-    cueDragZone.addEventListener('pointerdown', handleCueDragDown);
-    cueDragZone.addEventListener('pointermove', handleCueDragMove);
-    cueDragZone.addEventListener('pointerup', handleCueDragUp);
-    cueDragZone.addEventListener('pointercancel', handleCueDragCancel);
+    dragZones.forEach((zone) => {
+      zone.addEventListener('pointerdown', handleCueDragDown);
+      zone.addEventListener('pointermove', handleCueDragMove);
+      zone.addEventListener('pointerup', handleCueDragUp);
+      zone.addEventListener('pointercancel', handleCueDragCancel);
+    });
     cleanups.push(() => {
-      cueDragZone.removeEventListener('pointerdown', handleCueDragDown);
-      cueDragZone.removeEventListener('pointermove', handleCueDragMove);
-      cueDragZone.removeEventListener('pointerup', handleCueDragUp);
-      cueDragZone.removeEventListener('pointercancel', handleCueDragCancel);
+      dragZones.forEach((zone) => {
+        zone.removeEventListener('pointerdown', handleCueDragDown);
+        zone.removeEventListener('pointermove', handleCueDragMove);
+        zone.removeEventListener('pointerup', handleCueDragUp);
+        zone.removeEventListener('pointercancel', handleCueDragCancel);
+      });
     });
 
     sensitivitySelect.value = sensitivityPreset;
@@ -589,6 +625,13 @@ export function renderGameScreen({
         cameraActive.hidden = !active;
         cameraActive.classList.toggle('xr-active', active && mode === 'xr');
         cameraActive.setAttribute('aria-hidden', active ? 'false' : 'true');
+        if (active && canvas.parentElement !== cameraActive) {
+          cameraActive.appendChild(canvas);
+          scene.setRenderStage(cameraActive);
+        } else if (!active && canvas.parentElement !== gameStage) {
+          gameStage.appendChild(canvas);
+          scene.setRenderStage(gameStage);
+        }
       },
       onStatus: (message) => {
         arStatus.textContent = message;

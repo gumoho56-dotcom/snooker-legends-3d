@@ -57,9 +57,13 @@ test('active camera view is fullscreen and contains only the center dot overlay'
 
   assert.match(source, /data-camera-active/);
   assert.match(source, /class="ar-center-dot"/);
+  assert.match(source, /data-ar-hand-grip/);
+  assert.match(source, /data-ar-power-meter/);
   assert.match(css, /\.ar-camera-active\s*\{[^}]*position:\s*fixed/s);
   assert.match(css, /\.ar-camera-active\s*\{[^}]*inset:\s*0/s);
   assert.match(css, /\.ar-camera-video\s*\{[^}]*object-fit:\s*cover/s);
   assert.match(css, /\.ar-center-dot\s*\{[^}]*left:\s*50%[^}]*top:\s*50%[^}]*transform:\s*translate\(-50%, -50%\)/s);
   assert.match(css, /\.ar-camera-active\.xr-active\s*\{\s*background:\s*transparent/s);
+  assert.match(css, /\.ar-hand-grip\s*\{[^}]*pointer-events:\s*auto/s);
+  assert.match(css, /\.ar-camera-active \.game-canvas\s*\{[^}]*pointer-events:\s*none/s);
 });

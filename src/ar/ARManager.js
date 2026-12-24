@@ -39,7 +39,7 @@ export class ARManager {
         this.cameraTrack
         && this.cameraTrack.readyState === 'ended'
       ) {
-        this.stopCamera();
+        this.stopCamera(false);
         this.onStatus('กล้องถูกตัดการเชื่อมต่อ กรุณาลองอีกครั้ง');
       }
     };
@@ -242,7 +242,7 @@ export class ARManager {
     );
   }
 
-  stopCamera() {
+  stopCamera(notify = true) {
     this.cameraStream?.getTracks().forEach((track) => track.stop());
     this.cameraStream = null;
     this.cameraTrack = null;
@@ -251,7 +251,9 @@ export class ARManager {
       this.videoElement.srcObject = null;
       this.videoElement.hidden = true;
     }
-    this.onCameraActive(false, 'video');
+    if (notify) {
+      this.onCameraActive(false, 'video');
+    }
   }
 
   async start() {
