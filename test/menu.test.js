@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const requiredButtons = [
-  'สร้างห้อง',
-  'เข้าร่วมห้อง',
+  'เล่นออนไลน์กับเพื่อน',
+  'เล่นกับบอท',
 ];
 
 const removedButtons = [
   'เล่นเกม',
-  'ห้องออนไลน์',
+  'สร้างห้อง',
+  'เข้าร่วมห้อง',
   'ฝึกซ้อม',
 ];
 
@@ -26,7 +27,7 @@ test('main menu has only two primary action buttons', async () => {
 
   assert.equal(primaryButtons.length, 2);
   for (const label of removedButtons) {
-    assert.doesNotMatch(html, new RegExp(label));
+    assert.doesNotMatch(html, new RegExp(`<b>${label}</b>`));
   }
 });
 

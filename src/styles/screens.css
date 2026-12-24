@@ -86,6 +86,98 @@
   margin: 0 auto;
 }
 
+.mode-card-grid,
+.difficulty-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mode-card,
+.difficulty-card {
+  min-height: 140px;
+  padding: 18px;
+  color: #eaf2ee;
+  border: 1px solid rgba(214, 173, 99, 0.28);
+  background:
+    linear-gradient(145deg, rgba(12, 107, 76, 0.24), transparent 55%),
+    rgba(4, 27, 21, 0.92);
+  cursor: pointer;
+}
+
+.mode-card span,
+.mode-card b,
+.mode-card small,
+.difficulty-card b,
+.difficulty-card small {
+  display: block;
+}
+
+.mode-card span {
+  color: var(--gold-light);
+  font-size: 26px;
+}
+
+.mode-card b,
+.difficulty-card b {
+  margin-top: 10px;
+  font: 600 20px 'Rajdhani', sans-serif;
+}
+
+.mode-card small,
+.difficulty-card small {
+  margin-top: 5px;
+  color: #88a097;
+  font-size: 11px;
+}
+
+.bot-setup-form {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  padding: 22px;
+  border: 1px solid rgba(214, 173, 99, 0.22);
+  background: rgba(4, 27, 21, 0.92);
+}
+
+.bot-setup-form label,
+.bot-setup-form fieldset {
+  display: grid;
+  gap: 8px;
+  color: #9bb0a8;
+  font-size: 12px;
+}
+
+.bot-setup-form input,
+.bot-setup-form select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  color: #eef8f3;
+  border: 1px solid rgba(193, 219, 207, 0.16);
+  background: rgba(1, 15, 11, 0.88);
+}
+
+.bot-setup-form fieldset {
+  padding: 0;
+  border: 0;
+}
+
+.difficulty-card {
+  min-height: 96px;
+  padding: 12px;
+}
+
+.difficulty-card input {
+  position: absolute;
+  opacity: 0;
+}
+
+.difficulty-card:has(input:checked) {
+  border-color: var(--gold-light);
+  background: rgba(12, 107, 76, 0.38);
+}
+
 .screen-header {
   display: flex;
   align-items: center;

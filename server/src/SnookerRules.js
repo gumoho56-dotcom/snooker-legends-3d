@@ -59,11 +59,23 @@ export function evaluateShot(match, shotResult) {
         points = redCount;
         redsRemaining -= redCount;
         nextTarget = redCount > 0 ? 'color' : 'red';
+        if (redCount > 0) {
+          match.requiredColor = COLOR_SEQUENCE.find(
+            (type) => match.balls.some(
+              (ball) => ball.active && ball.type === type,
+            ),
+          ) ?? null;
+        }
         if (redCount > 0) nextTurn = match.turnIndex;
       }
     }
   } else if (target === 'color') {
-    const targetColor = match.requiredColor;
+    const targetColor = match.requiredColor
+      ?? COLOR_SEQUENCE.find(
+        (type) => match.balls.some(
+          (ball) => ball.active && ball.type === type,
+        ),
+      );
     if (firstContactTypeValue !== targetColor) {
       foul = true;
       foulPoints = Math.max(4, BALL_VALUES[firstContactTypeValue] ?? 4);

@@ -12,6 +12,11 @@ import {
 } from './ui/RoomScreens.js';
 import { renderGameScreen } from './ui/GameScreen.js';
 import { SoundSystem } from './game/SoundSystem.js';
+import { LocalMatchClient } from './multiplayer/LocalMatchClient.js';
+import {
+  renderBotSetupScreen,
+  renderOnlineModeScreen,
+} from './ui/ModeScreens.js';
 
 const actionMessages = {
   friends: 'ยังไม่มีข้อความหรือคำเชิญเพื่อน',
@@ -57,14 +62,51 @@ export function bootstrapApplication({ root = document, windowObject = window } 
 
     store.setState({ activeAction: action });
     soundSystem.playButton();
-    if (action === 'create-room') {
+    if (action === 'online') {
       orientationManager.enterGameplay();
-      openCreateRoom();
-    } else if (action === 'join-room') {
+      openOnlineMode();
+    } else if (action === 'bot') {
       orientationManager.enterGameplay();
-      openJoinRoom();
+      openBotSetup();
     } else {
       toast.show(actionMessages[action] ?? 'กำลังเตรียมหน้าจอ...');
+    }
+
+    function openOnlineMode() {
+      renderOnlineModeScreen({
+        screenManager,
+        onBack: () => screenManager.back(),
+        onCreateRoom: openCreateRoom,
+        onJoinRoom: openJoinRoom,
+      });
+    }
+
+    function openBotSetup() {
+      renderBotSetupScreen({
+        screenManager,
+        onBack: () => screenManager.back(),
+        onStart: (config) => {
+          openBotMatch(config);
+        },
+      });
+    }
+
+    function openBotMatch(config) {
+      const localClient = new LocalMatchClient(config);
+      const started = localClient.start();
+      renderGameScreen({
+        screenManager,
+        socketClient: localClient,
+        toast,
+        room: started.room,
+        match: started.match,
+        onBack: () => {
+          localClient.disconnect();
+          screenManager.back();
+        },
+        soundSystem,
+        settings: {},
+      });
     }
   }
 
