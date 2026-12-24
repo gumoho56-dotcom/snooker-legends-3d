@@ -107,6 +107,24 @@ function generateCandidate(balls, cue, target, pocket, difficulty) {
   };
 }
 
+function generateSafetyCandidate(balls, cue, target) {
+  const angle = Math.atan2(target.z - cue.z, target.x - cue.x);
+  const prediction = predictTrajectory(balls, {
+    angle,
+    power: 0.24,
+  });
+  return {
+    angle,
+    power: 0.24,
+    spin: { x: 0, y: 0 },
+    contactPoint: { x: 0.5, y: 0.5 },
+    pullDistance: 0.24,
+    targetBallId: target.id,
+    score: prediction.targetBallId === target.id ? 0.2 : -0.2,
+    safety: true,
+  };
+}
+
 export function chooseBotShot(match, difficultyName = 'normal') {
   const difficulty = getBotDifficulty(difficultyName);
   const balls = match.balls ?? [];
@@ -140,17 +158,7 @@ export function chooseBotShot(match, difficultyName = 'normal') {
   if (!selected) {
     const fallbackTarget = targets[0];
     if (!fallbackTarget) return null;
-    selected = {
-      angle: Math.atan2(
-        fallbackTarget.z - cue.z,
-        fallbackTarget.x - cue.x,
-      ),
-      power: 0.28,
-      spin: { x: 0, y: 0 },
-      contactPoint: { x: 0.5, y: 0.5 },
-      pullDistance: 0.28,
-      targetBallId: fallbackTarget.id,
-    };
+    selected = generateSafetyCandidate(balls, cue, fallbackTarget);
   }
 
   const angleNoise = (Math.random() - 0.5) * difficulty.angleError;
@@ -165,6 +173,7 @@ export function chooseBotShot(match, difficultyName = 'normal') {
       Math.min(1, selected.pullDistance + powerNoise),
     ),
     targetBallId: selected.targetBallId,
+    safety: Boolean(selected.safety),
     shotId: `bot-${Date.now()}-${Math.random().toString(16).slice(2)}`,
   };
 }
