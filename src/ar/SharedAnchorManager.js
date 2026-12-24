@@ -17,6 +17,8 @@ export class SharedAnchorManager {
       persistent: anchor.persistent ?? false,
       tableScale: anchor.tableScale ?? null,
       tableHeight: anchor.tableHeight ?? null,
+      tableDimensions: anchor.tableDimensions ?? null,
+      locked: anchor.locked ?? false,
     });
     if (!response.ok) {
       this.onStatus(response.error ?? 'ไม่สามารถเผยแพร่จุดยึด');

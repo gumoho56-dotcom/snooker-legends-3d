@@ -31,8 +31,17 @@ export class ARManager {
     this.previousScale = tableGroup.scale.clone();
     this.previousPosition = tableGroup.position.clone();
     this.previousQuaternion = tableGroup.quaternion.clone();
-    this.tableScale = 0.283;
-    this.tableHeight = 0.85;
+    this.tableDimensions = Object.freeze({
+      length: 5,
+      width: 2.5,
+      height: 0.85,
+    });
+    this.tableScale = new THREE.Vector3(
+      this.tableDimensions.length / 12.2,
+      this.tableDimensions.height / 3.2,
+      this.tableDimensions.width / 6.4,
+    );
+    this.baseARScale = 0.283;
     this.cameraPermissionStatus = null;
     this.handleDeviceChange = () => {
       if (
@@ -308,8 +317,8 @@ export class ARManager {
         this.stopCamera();
       });
       this.applyARObjectScale();
-      this.tableGroup.scale.setScalar(this.tableScale);
-      this.tableGroup.position.set(0, this.tableHeight, 0);
+      this.tableGroup.scale.copy(this.tableScale);
+      this.tableGroup.position.set(0, this.tableDimensions.height, 0);
       this.tableGroup.quaternion.identity();
       this.tableGroup.visible = false;
       this.confirmed = false;
@@ -335,10 +344,10 @@ export class ARManager {
     const scale = new THREE.Vector3();
     matrix.decompose(position, quaternion, scale);
     this.tableGroup.position.copy(position);
-    this.tableGroup.position.y += this.tableHeight;
+    this.alignTableHeight();
     this.tableGroup.quaternion.copy(quaternion);
     this.tableGroup.rotateY(this.rotationOffset);
-    this.tableGroup.scale.setScalar(this.tableScale);
+    this.tableGroup.scale.copy(this.tableScale);
     this.tableGroup.visible = true;
     this.confirmed = true;
 
@@ -354,8 +363,14 @@ export class ARManager {
         status: 'local-anchor-created',
         shared: false,
         persistent: false,
-        tableScale: this.tableScale,
-        tableHeight: this.tableHeight,
+        tableScale: {
+          x: this.tableScale.x,
+          y: this.tableScale.y,
+          z: this.tableScale.z,
+        },
+        tableDimensions: this.tableDimensions,
+        tableHeight: this.tableDimensions.height,
+        locked: true,
         position: {
           x: this.tableGroup.position.x,
           y: this.tableGroup.position.y,
@@ -372,14 +387,27 @@ export class ARManager {
   }
 
   applyARObjectScale() {
+    const compensation = new THREE.Vector3(
+      this.baseARScale / this.tableScale.x,
+      this.baseARScale / this.tableScale.y,
+      this.baseARScale / this.tableScale.z,
+    );
     this.tableGroup.traverse((object) => {
       if (object.userData.ballId) {
-        object.scale.setScalar(0.367);
+        object.scale.set(
+          0.367 * compensation.x,
+          0.367 * compensation.y,
+          0.367 * compensation.z,
+        );
       } else if (
         object.name === 'local-cue'
         || object.name === 'opponent-cue'
       ) {
-        object.scale.setScalar(0.612);
+        object.scale.set(
+          0.612 * compensation.x,
+          0.612 * compensation.y,
+          0.612 * compensation.z,
+        );
       }
     });
   }
@@ -394,7 +422,12 @@ export class ARManager {
   }
 
   update() {
-    if (!this.session || !this.hitTestSource || this.confirmed) return;
+    if (!this.session) return;
+    if (this.confirmed && this.localAnchor) {
+      this.updateLockedAnchor();
+      return;
+    }
+    if (!this.hitTestSource || this.confirmed) return;
     const frame = this.renderer.xr.getFrame();
     const referenceSpace = this.renderer.xr.getReferenceSpace();
     const results = frame?.getHitTestResults(this.hitTestSource) ?? [];
@@ -414,12 +447,34 @@ export class ARManager {
     const scale = new THREE.Vector3();
     matrix.decompose(position, quaternion, scale);
     this.tableGroup.position.copy(position);
-    this.tableGroup.position.y += this.tableHeight;
+    this.alignTableHeight();
     this.tableGroup.quaternion.copy(quaternion);
     this.tableGroup.rotateY(this.rotationOffset);
-    this.tableGroup.scale.setScalar(this.tableScale);
+    this.tableGroup.scale.copy(this.tableScale);
     this.tableGroup.visible = true;
     this.onStatus('พบพื้นผิวที่เหมาะสม · เลื่อนเพื่อวางโต๊ะ');
+  }
+
+  updateLockedAnchor() {
+    const frame = this.renderer.xr.getFrame();
+    const referenceSpace = this.renderer.xr.getReferenceSpace();
+    const anchorSpace = this.localAnchor?.anchorSpace;
+    if (!frame || !referenceSpace || !anchorSpace) return;
+    const pose = frame.getPose(anchorSpace, referenceSpace);
+    if (!pose) {
+      this.onStatus('สูญเสียการติดตามตำแหน่ง · กำลังค้นหาตำแหน่งเดิม');
+      return;
+    }
+    const matrix = new THREE.Matrix4().fromArray(pose.transform.matrix);
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    matrix.decompose(position, quaternion, scale);
+    this.tableGroup.position.copy(position);
+    this.alignTableHeight();
+    this.tableGroup.quaternion.copy(quaternion);
+    this.tableGroup.rotateY(this.rotationOffset);
+    this.tableGroup.scale.copy(this.tableScale);
   }
 
   rotate(deltaRadians) {
@@ -435,10 +490,18 @@ export class ARManager {
       const scale = new THREE.Vector3();
       matrix.decompose(position, quaternion, scale);
       this.tableGroup.position.copy(position);
-      this.tableGroup.position.y += this.tableHeight;
+      this.alignTableHeight();
       this.tableGroup.quaternion.copy(quaternion);
       this.tableGroup.rotateY(this.rotationOffset);
     }
+  }
+
+  alignTableHeight() {
+    const tableTopLocalY = 0.15;
+    this.tableGroup.position.y += (
+      this.tableDimensions.height
+      - tableTopLocalY * this.tableScale.y
+    );
   }
 
   reposition() {
