@@ -36,3 +36,16 @@ test('AR manager stops video stream before XR session and keeps camera active', 
   assert.match(source, /onCameraActive\(true, 'xr'\)/);
   assert.match(source, /this\.cameraStream\?\.getTracks\(\)\.forEach\(\(track\) => track\.stop\(\)\)/);
 });
+
+test('cue model contains tip, ferrule, shaft, joint, and butt', async () => {
+  const source = await readFile(
+    new URL('../src/game/SnookerScene.js', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /tip\.name = 'cue-tip'/);
+  assert.match(source, /ferrule\.name = 'cue-ferrule'/);
+  assert.match(source, /shaft\.name = 'cue-shaft'/);
+  assert.match(source, /joint\.name = 'cue-joint'/);
+  assert.match(source, /handle\.name = 'cue-butt'/);
+});

@@ -53,6 +53,7 @@ function makeCueMesh(style) {
       metalness: 0.08,
     }),
   );
+  shaft.name = 'cue-shaft';
   shaft.position.y = 0;
   group.add(shaft);
 
@@ -64,6 +65,7 @@ function makeCueMesh(style) {
       metalness: 0.12,
     }),
   );
+  handle.name = 'cue-butt';
   handle.position.y = -4.15;
   group.add(handle);
 
@@ -74,8 +76,33 @@ function makeCueMesh(style) {
       roughness: 0.45,
     }),
   );
+  tip.name = 'cue-tip';
   tip.position.y = 4.25;
   group.add(tip);
+
+  const ferrule = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.07, 0.28, 18),
+    new THREE.MeshStandardMaterial({
+      color: 0xe3c7a5,
+      roughness: 0.28,
+      metalness: 0.22,
+    }),
+  );
+  ferrule.name = 'cue-ferrule';
+  ferrule.position.y = 4.08;
+  group.add(ferrule);
+
+  const joint = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, 0.24, 18),
+    new THREE.MeshStandardMaterial({
+      color: 0x8a6748,
+      roughness: 0.25,
+      metalness: 0.48,
+    }),
+  );
+  joint.name = 'cue-joint';
+  joint.position.y = -3.48;
+  group.add(joint);
   group.visible = false;
   return group;
 }
@@ -650,12 +677,11 @@ export function createSnookerScene(canvas, options = {}) {
 
   function setCue(cueStyle) {
     const style = CUE_STYLES[cueStyle] ?? CUE_STYLES['classic-wood'];
-    cueMesh.children[0].material.color.set(style.shaft);
-    cueMesh.children[1].material.color.set(style.handle);
-    cueMesh.children[2].material.color.set(style.tip);
-    opponentCue.children[0].material.color.set(style.shaft);
-    opponentCue.children[1].material.color.set(style.handle);
-    opponentCue.children[2].material.color.set(style.tip);
+    [cueMesh, opponentCue].forEach((cue) => {
+      cue.getObjectByName('cue-shaft').material.color.set(style.shaft);
+      cue.getObjectByName('cue-butt').material.color.set(style.handle);
+      cue.getObjectByName('cue-tip').material.color.set(style.tip);
+    });
   }
 
   function setMode(mode) {
