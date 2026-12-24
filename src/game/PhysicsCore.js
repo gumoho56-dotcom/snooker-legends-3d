@@ -107,6 +107,22 @@ export function normalizeAngle(angle) {
   return normalized;
 }
 
+export function contactPointToSpin(contactPoint) {
+  const rawX = Number(contactPoint?.x);
+  const rawY = Number(contactPoint?.y);
+  const x = Number.isFinite(rawX)
+    ? Math.max(0, Math.min(1, rawX))
+    : 0.5;
+  const y = Number.isFinite(rawY)
+    ? Math.max(0, Math.min(1, rawY))
+    : 0.5;
+  const round = (value) => Math.round(value * 1e12) / 1e12;
+  return {
+    x: round((x - 0.5) * 2),
+    y: round((0.5 - y) * 2),
+  };
+}
+
 export function applyShot(balls, shot) {
   const cue = balls.find((ball) => ball.id === 'cue');
   if (!cue || !cue.active) {
@@ -115,8 +131,14 @@ export function applyShot(balls, shot) {
 
   const angle = normalizeAngle(Number(shot.angle) || 0);
   const power = Math.max(0.08, Math.min(1, Number(shot.power) || 0.5));
-  const spinX = Math.max(-1, Math.min(1, Number(shot.spin?.x) || 0));
-  const spinY = Math.max(-1, Math.min(1, Number(shot.spin?.y) || 0));
+  const contactSpin = contactPointToSpin(shot.contactPoint);
+  const hasContactPoint = Boolean(shot.contactPoint);
+  const spinX = hasContactPoint
+    ? contactSpin.x
+    : Math.max(-1, Math.min(1, Number(shot.spin?.x) || 0));
+  const spinY = hasContactPoint
+    ? contactSpin.y
+    : Math.max(-1, Math.min(1, Number(shot.spin?.y) || 0));
   const speed = power * 12.4;
 
   cue.velocity.x = Math.cos(angle) * speed;

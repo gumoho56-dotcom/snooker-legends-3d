@@ -2,6 +2,7 @@ import {
   applyShot,
   ballsAreMoving,
   cloneBalls,
+  contactPointToSpin,
   createRack,
   normalizeAngle,
   SPOTS,
@@ -82,19 +83,20 @@ export class MatchManager {
     if (currentPlayer.id !== playerId) return null;
     const angle = normalizeAngle(safeNumber(aim.angle, 0));
     const power = Math.max(0.08, Math.min(1, safeNumber(aim.power, 0.5)));
-    const spin = {
-      x: Math.max(-1, Math.min(1, safeNumber(aim.spin?.x, 0))),
-      y: Math.max(-1, Math.min(1, safeNumber(aim.spin?.y, 0))),
-    };
     const pullDistance = Math.max(0, Math.min(1, safeNumber(aim.pullDistance, 0)));
     const contactPoint = {
       x: Math.max(0, Math.min(1, safeNumber(aim.contactPoint?.x, 0.5))),
       y: Math.max(0, Math.min(1, safeNumber(aim.contactPoint?.y, 0.5))),
     };
+    const contactSpin = contactPointToSpin(contactPoint);
+    const authoritativeSpin = {
+      x: contactSpin.x,
+      y: contactSpin.y,
+    };
     match.aimStates[playerId] = {
       angle,
       power,
-      spin,
+      spin: authoritativeSpin,
       pullDistance,
       preparing: Boolean(aim.preparing),
       contactPoint,
@@ -119,14 +121,15 @@ export class MatchManager {
 
     const angle = normalizeAngle(safeNumber(shot.angle, 0));
     const power = Math.max(0.08, Math.min(1, safeNumber(shot.power, 0.5)));
-    const spin = {
-      x: Math.max(-1, Math.min(1, safeNumber(shot.spin?.x, 0))),
-      y: Math.max(-1, Math.min(1, safeNumber(shot.spin?.y, 0))),
-    };
     const pullDistance = Math.max(0, Math.min(1, safeNumber(shot.pullDistance, 0)));
     const contactPoint = {
       x: Math.max(0, Math.min(1, safeNumber(shot.contactPoint?.x, 0.5))),
       y: Math.max(0, Math.min(1, safeNumber(shot.contactPoint?.y, 0.5))),
+    };
+    const contactSpin = contactPointToSpin(contactPoint);
+    const authoritativeSpin = {
+      x: contactSpin.x,
+      y: contactSpin.y,
     };
     const shotId = String(shot.shotId ?? `${Date.now()}-${playerId}`);
     if (match.shotId === shotId) {
@@ -141,11 +144,16 @@ export class MatchManager {
     match.shotInProgress = true;
     match.lastShotResult = null;
     match.updatedAt = this.now();
-    applyShot(match.balls, { angle, power, spin });
+    applyShot(match.balls, {
+      angle,
+      power,
+      spin: authoritativeSpin,
+      contactPoint,
+    });
     match.aimStates[playerId] = {
       angle,
       power,
-      spin,
+      spin: authoritativeSpin,
       pullDistance,
       preparing: false,
       contactPoint,
@@ -158,7 +166,7 @@ export class MatchManager {
       shot: {
         angle,
         power,
-        spin,
+        spin: authoritativeSpin,
         pullDistance,
         contactPoint,
         shotId,

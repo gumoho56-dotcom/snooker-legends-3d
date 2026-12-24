@@ -72,18 +72,25 @@ test('two devices create, join, ready, aim, and shoot in one server room', async
     angle: 0,
     power: 0.65,
     spin: { x: 0.25, y: -0.2 },
+    contactPoint: { x: 0.8, y: 0.2 },
   });
   const aim = await aimPromise;
   assert.equal(aim.playerId, created.playerId);
   assert.equal(aim.aim.power, 0.65);
+  assert.equal(aim.aim.contactPoint.x, 0.8);
+  assert.equal(aim.aim.spin.x, 0.6);
+  assert.equal(aim.aim.spin.y, 0.6);
 
   const shot = await emitAck(playerA, 'match:shoot', {
     angle: 0,
     power: 0.65,
     spin: { x: 0.25, y: -0.2 },
+    contactPoint: { x: 0.8, y: 0.2 },
     shotId: 'test-shot-1',
   });
   assert.equal(shot.ok, true);
+  assert.equal(shot.shot.spin.x, 0.6);
+  assert.equal(shot.shot.spin.y, 0.6);
 
   const list = await emitAck(playerB, 'room:list');
   assert.equal(list.ok, true);
