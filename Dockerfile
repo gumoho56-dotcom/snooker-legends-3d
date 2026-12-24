@@ -9,6 +9,7 @@ RUN npm ci
 
 COPY index.html vite.config.js ./
 COPY src ./src
+COPY server ./server
 COPY public ./public
 
 RUN npm run build
