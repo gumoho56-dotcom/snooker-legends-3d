@@ -24,6 +24,7 @@ test('application routes main menu actions to online and bot screens', async () 
 
   assert.match(source, /action === 'online'/);
   assert.match(source, /action === 'bot'/);
+  assert.match(source, /openBotMatch\(getInstantBotConfig\(\)\)/);
   assert.match(source, /renderOnlineModeScreen/);
   assert.match(source, /renderBotSetupScreen/);
 });

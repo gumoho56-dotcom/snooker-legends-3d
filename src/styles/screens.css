@@ -819,6 +819,32 @@
   transition: height 40ms linear;
 }
 
+.ar-camera-controls {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.ar-camera-controls button {
+  min-height: 42px;
+  padding: 8px 12px;
+  color: #eff7f3;
+  border: 1px solid rgba(214, 173, 99, 0.42);
+  background: rgba(2, 15, 11, 0.78);
+  backdrop-filter: blur(8px);
+  font-size: 10px;
+  touch-action: manipulation;
+}
+
+.ar-camera-controls button[hidden] {
+  display: none;
+}
+
 .game-canvas {
   position: relative;
   z-index: 1;

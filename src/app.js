@@ -24,6 +24,20 @@ const actionMessages = {
   settings: 'กำลังเปิดการตั้งค่า...',
 };
 
+function getInstantBotConfig() {
+  let playerName = 'LEGEND_01';
+  try {
+    playerName = localStorage.getItem('snooker-display-name') || playerName;
+  } catch {
+    // Local storage is optional.
+  }
+  return {
+    playerName,
+    difficulty: 'normal',
+    cueStyle: 'classic-wood',
+  };
+}
+
 export function bootstrapApplication({ root = document, windowObject = window } = {}) {
   const store = createAppStore({
     screen: 'home',
@@ -67,7 +81,7 @@ export function bootstrapApplication({ root = document, windowObject = window } 
       openOnlineMode();
     } else if (action === 'bot') {
       orientationManager.enterGameplay();
-      openBotSetup();
+      openBotMatch(getInstantBotConfig());
     } else {
       toast.show(actionMessages[action] ?? 'กำลังเตรียมหน้าจอ...');
     }

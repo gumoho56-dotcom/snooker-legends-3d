@@ -97,7 +97,17 @@ export class ARManager {
         message: 'เบราว์เซอร์นี้ไม่รองรับระบบกล้อง AR',
       };
     }
+
     return { supported: true, message: 'พร้อมขอสิทธิ์กล้องหลัง' };
+  }
+
+  async getCameraPermissionState() {
+    try {
+      const status = await navigator.permissions?.query?.({ name: 'camera' });
+      return status?.state ?? 'prompt';
+    } catch {
+      return 'prompt';
+    }
   }
 
   getCameraError(error) {
